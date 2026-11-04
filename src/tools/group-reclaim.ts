@@ -18,9 +18,9 @@ import type { ToolContext } from "./types.js";
 function notAnMlsGroupReclaim(groupRef: string): string {
 	return (
 		`Group ${groupRef} runs on sender keys, not MLS, so it has no ratchet tree` +
-		" and no leaves to reclaim. Open-enrollment groups are sender-key groups by" +
+		" and no leaves to reclaim. Open-enrolment groups are sender-key groups by" +
 		" design: MLS would hand an unattested joiner a cryptographic seat, so the" +
-		" server keeps open enrollment off the MLS path. There is nothing to" +
+		" server keeps open enrolment off the MLS path. There is nothing to" +
 		" reclaim here."
 	);
 }

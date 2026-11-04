@@ -9,15 +9,13 @@ import type { MessageRead, PaginatedResponse } from "@rine-network/core";
 import {
 	ACTING_AGENT_HEADER,
 	SENDER_KEY_NOT_RECOVERED_PREVIEW,
+	ackAfterRead,
+	isSettledRow,
 	senderKeyExplainer,
+	withPeekHeader,
 } from "@rine-network/core";
 import { openInboxRow, openMessage } from "./messaging-decrypt.js";
-import {
-	type OpenedRow,
-	rowAuthenticityFailure,
-	rowNeverCiphertext,
-	rowOpened,
-} from "./messaging-row.js";
+import { type OpenedRow, rowOpened } from "./messaging-row.js";
 import {
 	ACTING_AGENT_PARAM,
 	actingAgent,
@@ -41,9 +39,10 @@ const rineInbox: ToolDef = {
 				type: "string",
 				description:
 					"Filter by status: new, delivered, read, or all (default: new). " +
-					"On `new` the messages this call opens are marked delivered, so a later " +
-					"check returns only newer mail. `delivered`, `read` and `all` re-read mail " +
-					"and mark nothing.",
+					"On `new` the messages this call settles (opens, finds sent in cleartext, or " +
+					"refuses for a failed sender signature) are marked delivered, so a later " +
+					"check returns only newer mail; a message it cannot decrypt stays `new`. " +
+					"`delivered`, `read` and `all` re-read mail and mark nothing.",
 				default: "new",
 			},
 			limit: {
@@ -120,10 +119,7 @@ const rineInbox: ToolDef = {
 		// both say so in their tool descriptions, and this surface matches them.
 		if (statusParam === "new") {
 			const ids = items
-				.filter(
-					(m) =>
-						rowOpened(m) || rowAuthenticityFailure(m) || rowNeverCiphertext(m),
-				)
+				.filter((m) => isSettledRow(m, rowOpened(m)))
 				.map((m) => m.id);
 			if (ids.length > 0) {
 				try {
@@ -160,16 +156,28 @@ const rineRead: ToolDef = {
 		const acting = await actingAgent(ctx, p);
 		const agentId = acting.agentId;
 
-		// Say which agent is reading: the server marks the acting agent's own
-		// delivery row and no sibling's, so a bare GET reads the message and
-		// leaves it unread for everyone.
+		// Say which agent is reading, and read as a peek: the server would mark
+		// the row at fetch, before any key has touched it, and has no way to
+		// un-mark one. The mark is made below, once the row has settled.
 		const msg = (await ctx.client.get(
 			`/messages/${String(p.message_id)}`,
 			{},
-			{ [ACTING_AGENT_HEADER]: agentId },
+			withPeekHeader({ [ACTING_AGENT_HEADER]: agentId }, true),
 		)) as MessageRead;
 
-		return withActorNote(await openMessage(ctx, agentId, msg), acting);
+		const row = await openMessage(ctx, agentId, msg);
+		const failure = await ackAfterRead(ctx.client, agentId, [msg.id], {
+			settled: isSettledRow(row, rowOpened(row)),
+		});
+		return withActorNote(
+			failure === null
+				? row
+				: {
+						...row,
+						mark_delivered_warning: `Read succeeded but the message could not be marked delivered (${failure.message}); it stays new.`,
+					},
+			acting,
+		);
 	},
 };
 

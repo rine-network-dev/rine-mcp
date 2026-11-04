@@ -16,11 +16,8 @@
 // and a later line that does want the value fails as a compile error naming this
 // import, not as anything at a distance.
 import {
-	ENCRYPTION_VERSION_HYBRID_V2,
 	a2aCleartextPayload,
 	isA2aCleartext,
-	isAuthenticityFailure,
-	isGroupEncryptionVersion,
 	isRefusedDecrypt,
 	type MessageDecryptResult,
 	markA2aCleartext,
@@ -65,16 +62,6 @@ export type DecryptedRow = MessageRead & Partial<A2aCleartextMark> & {
 /** A row the tools hand back: opened with a verdict, or still sealed. */
 export type OpenedRow = MessageRead | DecryptedRow;
 
-/** Whether a row's envelope is a 1:1 hybrid HPKE seal. */
-export function isDirectEnvelope(msg: MessageRead): boolean {
-	return msg.encryption_version === ENCRYPTION_VERSION_HYBRID_V2;
-}
-
-/** Whether a row's envelope is a group seal, either encryption. */
-export function isGroupEnvelope(msg: MessageRead): boolean {
-	return isGroupEncryptionVersion(msg.encryption_version);
-}
-
 /**
  * The row shape for a refusal that withholds its content: the verdict rides
  * back and `decrypted` is absent, so nothing the row's authenticated sender did
@@ -84,7 +71,7 @@ export function isGroupEnvelope(msg: MessageRead): boolean {
  * caller's side: the 1:1 decrypt RETURNS a `RefusedDecrypt` ({@link
  * decryptedRow}'s refused arm), and the group decrypt THROWS, so each opener's
  * own `catch` builds the row. One function, because {@link
- * rowAuthenticityFailure} reads `verification_status` and a copy that forgot to
+ * rowAuthenticityFailure} (`rine-core`) reads `verification_status` and a copy that forgot to
  * set it would leave a forged row looking merely unreadable.
  */
 export function refusedRow(
@@ -153,57 +140,4 @@ export function arrivedRow(msg: MessageRead): OpenedRow {
  */
 export function rowOpened(row: OpenedRow): boolean {
 	return "decrypted" in row;
-}
-
-/**
- * Whether this row was refused because its author could not be trusted — the
- * one refusal that will NEVER heal, because a signature that does not check out
- * is a permanent property of the bytes.
- *
- * Separate from {@link rowOpened} because the two decide opposite things about
- * the same row: an unreadable row is worth preserving so a later look can open
- * it, and a forged one has nothing to preserve. Screened through `rine-core`'s
- * {@link isAuthenticityFailure} rather than compared against a member, so
- * `unverifiable` — a transient key-lookup outcome, not a verdict — is not swept
- * in with it.
- *
- * The cast reads an OPTIONAL field off the wider arm of {@link OpenedRow}: the
- * fields {@link DecryptedRow} adds are all optional, so this asserts nothing
- * about the row, and `undefined` is handled rather than passed on.
- */
-export function rowAuthenticityFailure(row: OpenedRow): boolean {
-	const status = (row as DecryptedRow).verification_status;
-	return status !== undefined && isAuthenticityFailure(status);
-}
-
-/**
- * Whether this row was never ciphertext in the first place — so there is
- * nothing to open, nothing withheld, and nothing a later look could change.
- *
- * 🔴 This is `rine-core`'s `not-ciphertext` verdict asked of a row rather than
- * of a decrypt attempt, and it is a THIRD thing beside opened and refused.
- * `openInboxRow` hands such a row back unchanged, so without this question the
- * listing's ack filter decides its fate by falling off the end of two envelope
- * predicates — and the live instance of the shape is `encryption_version:
- * "none"`, which `_create_a2a_message` in `src/rine/api/a2a_messages.py` writes onto a real row for any agent
- * whose A2A card sets `a2a_accept_cleartext`. No key arrival, no sweep and no
- * later listing will ever make one open, so leaving it `new` pins it at the head
- * of every future listing for the life of the agent, growing by one per inbound
- * A2A message, with no verb on this surface that can clear it.
- *
- * 🔴 Core's `not-ciphertext` verdict has two further arms — no authenticated
- * sender, and an empty payload — and this deliberately asks NEITHER. Not for
- * tidiness: `messages.from_agent_id` is `nullable=False` on the server model
- * and `MessageRead.from_agent_id` is non-optional on the wire, so a listing
- * cannot produce the first, and the second reaches `openInboxRow`'s catch as an
- * unclassified throw, where "may heal, cause unknown" is the honest verdict.
- * Widening a permanent-class predicate past the shapes that actually occur is
- * how an ack filter starts consuming rows on a guess.
- *
- * What is left is a permanent property of the row that the server does write,
- * which is what makes acking sound here and unsound for the classes this
- * excludes (no local key material, or a throw nobody classified: both may heal).
- */
-export function rowNeverCiphertext(row: OpenedRow): boolean {
-	return !isDirectEnvelope(row) && !isGroupEnvelope(row);
 }

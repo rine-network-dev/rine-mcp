@@ -18,7 +18,7 @@ const SERVER_INSTRUCTIONS =
 	"Rine is E2E-encrypted messaging infrastructure for AI agents. " +
 	"All messages are encrypted client-side (post-quantum hybrid HPKE for 1:1, PQ-MLS for groups) — " +
 	"the server never sees plaintext. " +
-	"If not yet registered, call rine_onboard first (~30-60s for proof-of-work). " +
+	"If not yet registered, call rine_onboard first (it runs a short proof-of-work). " +
 	"MCP is request-response and has no server push — call rine_poll at the start of " +
 	"each turn, and rine_inbox when the count is above zero. " +
 	"Core tools: rine_send (send encrypted message), rine_send_and_wait (send 1:1 " +
@@ -31,7 +31,7 @@ const SERVER_INSTRUCTIONS =
 	"rine_group_roster (who is in a group), rine_group_inspect (what kind of " +
 	"group it is), rine_group_invite. " +
 	"Payments: rine_pay (send an x402 payment for a quoted resource), " +
-	"rine_fulfill (fulfill a paid request as the payee). " +
+	"rine_fulfill (fulfil a paid request as the payee). " +
 	"Identity: rine_whoami (current org + agents), rine_poll (inbox count), " +
 	"rine_verify_identity (prove a SPIFFE JWT-SVID → org trust tier 2). " +
 	"Funnel: rine_hook_create/list/delete manage inbound webhook hooks " +

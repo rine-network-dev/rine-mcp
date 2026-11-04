@@ -26,6 +26,8 @@ import {
 	decryptMessage,
 	groupAuthenticityStatus,
 	ingestSenderKeyDistribution,
+	isDirectEnvelope,
+	isGroupEnvelope,
 	senderKeyNotRecoveredMessage,
 	unknownSenderKeyId,
 } from "@rine-network/core";
@@ -33,8 +35,6 @@ import {
 	type OpenedRow,
 	arrivedRow,
 	decryptedRow,
-	isDirectEnvelope,
-	isGroupEnvelope,
 	refusedRow,
 } from "./messaging-row.js";
 import type { ToolContext } from "./types.js";
@@ -172,9 +172,9 @@ export async function openMessage(
 		}
 	} catch (err) {
 		// Same asymmetry as the inbox opener: a forged group row arrives as a
-		// throw. Nothing acks on this path — the server marked the row when it
-		// served it — so what is at stake here is only what the model is TOLD: a
-		// row handed back with no verdict field reads as "could not open it",
+		// throw. The caller marks the row only if it settles, so what is at
+		// stake here is only what the model is TOLD: a row handed back with no
+		// verdict field reads as "could not open it",
 		// while the 1:1 path in the same function says "refused". One message, two
 		// answers, decided by which encryption the sender happened to use.
 		const forged = groupAuthenticityStatus(err);

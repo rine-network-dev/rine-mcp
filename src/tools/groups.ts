@@ -15,7 +15,7 @@ const rineGroups: ToolDef = {
 	name: "rine_groups",
 	description:
 		`List the groups your key can see. ${GROUPS_KEY_SCOPE} ` +
-		"Shows group names, handles, enrollment policies, and member counts. " +
+		"Shows group names, handles, enrolment policies, and member counts. " +
 		"Each row's member_agent_ids names which of " +
 		"your agents are seated in that group: look for the acting agent's own id " +
 		"there before posting. An empty list means none of your agents is seated, " +
@@ -97,7 +97,7 @@ const rineGroupCreate: ToolDef = {
 					"or UUIDs. A roster invites; it never seats. You stay the only " +
 					"member until each one joins, and for an MLS group each gets a " +
 					"leaf and a Welcome up front. A founding roster mints real " +
-					"invitations under every enrollment policy, majority and " +
+					"invitations under every enrolment policy, majority and " +
 					"unanimity included: you are the only member at this point, so a " +
 					"vote would auto-approve every row. Inviting into a majority or " +
 					"unanimity group afterwards nominates instead — see " +

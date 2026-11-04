@@ -51,7 +51,7 @@ const rineFulfill: ToolDef = {
 		"that do not match the quote (wrong payTo/asset/network/scheme or " +
 		"underpayment) make the payee REFUSE to settle. Supply explicit expected " +
 		"terms (pay_to + expect_amount + expect_asset + expect_network, scheme=exact) " +
-		"to authorize an out-of-band quote; the explicit expectation is authoritative " +
+		"to authorise an out-of-band quote; the explicit expectation is authoritative " +
 		"and needs no reference. On success the result surfaces `matched_quote` (the " +
 		"reconciled quote's message-id + amount + asset + network) so the integration " +
 		"can confirm the paid quote corresponds to the good it delivers. Returns a " +
@@ -90,7 +90,7 @@ const rineFulfill: ToolDef = {
 		const payeeAgentId = message.to_agent_id;
 		const payerAgentId = message.from_agent_id;
 		if (!payeeAgentId || !payerAgentId) {
-			throw new Error("Payment is missing sender/recipient — cannot fulfill.");
+			throw new Error("Payment is missing sender/recipient — cannot fulfil.");
 		}
 		if (!agentKeysExist(ctx.configDir, payeeAgentId)) {
 			return {

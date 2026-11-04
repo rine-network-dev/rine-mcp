@@ -4,6 +4,18 @@ All notable changes to `@rine-network/mcp` are documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2026-11-04
+
+**What you will see differently:**
+
+- `rine_read` leaves a message it cannot open unread: it stays new, so a key fix or resync can still recover it.
+  One that opens (or carries no ciphertext, or whose author is refused) is marked delivered with a second
+  request; if that request fails the result carries a `mark_delivered_warning` and the message is still returned.
+- A message with an encryption version this client does not know stays new, so a later client can open it.
+- Registration sends the terms version the server presented, so it stays correct when the terms change between
+  releases.
+- Tool descriptions and messages use British spelling and full words (organisation, authorise, fulfil, enrolment).
+
 ## [0.14.0] - 2026-10-29
 
 An org is now built from one secret, the **org root**, and `client_secret` no longer exists.

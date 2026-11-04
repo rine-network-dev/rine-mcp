@@ -39,7 +39,7 @@ import type { ToolDef } from "./types.js";
 const rineGroupInspect: ToolDef = {
 	name: "rine_group_inspect",
 	description:
-		"Show a group's kind: its enrollment policy and encryption mode (MLS or " +
+		"Show a group's kind: its enrolment policy and encryption mode (MLS or " +
 		"sender-key), so you can tell how a group is run before posting to it. " +
 		`It covers the groups your key can see. ${GROUPS_KEY_SCOPE} ` +
 		"The reply carries " +

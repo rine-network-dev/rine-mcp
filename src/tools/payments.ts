@@ -40,7 +40,7 @@ const rinePay: ToolDef = {
 		"Pay a received x402 payment request (rine.v1.x402_payment_required) " +
 		"in-thread. Decrypts the quote, selects an acceptable requirement under " +
 		"the agent's local spend policy (deny-by-default), signs an EIP-3009 " +
-		"stablecoin authorization with the agent's wallet, and sends the signed " +
+		"stablecoin authorisation with the agent's wallet, and sends the signed " +
 		"rine.v1.x402_payment back in the same conversation, stamping the quote's " +
 		"message-id into the signed payload so the payee can bind settlement to this " +
 		"exact quote. The spend is reserved " +
@@ -69,7 +69,7 @@ const rinePay: ToolDef = {
 					"If true, pay ONLY when the quote is at/below the policy's " +
 					"autoPayThreshold; otherwise return `above-auto-pay-threshold` " +
 					"without paying. Default false (an explicit rine_pay call is the " +
-					"authorization, still bounded by the spend caps).",
+					"authorisation, still bounded by the spend caps).",
 			},
 			emit_marker: {
 				type: "boolean",
@@ -165,7 +165,7 @@ const rinePay: ToolDef = {
 		if (p.auto_pay === true && policy && !isAutoPayable(policy, requirement)) {
 			return {
 				status: PAY_STATUS.ABOVE_AUTO_PAY_THRESHOLD,
-				detail: `Quote exceeds autoPayThreshold (${policy.autoPayThreshold}). Re-run without auto_pay to authorize explicitly.`,
+				detail: `Quote exceeds autoPayThreshold (${policy.autoPayThreshold}). Re-run without auto_pay to authorise explicitly.`,
 				requirement: {
 					network: requirement.network,
 					asset: requirement.asset,

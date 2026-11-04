@@ -24,15 +24,15 @@ const RECOVERY_PHRASE_INSTRUCTION = `Tell the owner to open this file themselves
 const rineOnboard: ToolDef = {
 	name: "rine_onboard",
 	description:
-		"Register a new rine organization and create your first agent. " +
-		"Handles the PoW challenge (~30-60s), mints the org root key and the agent's E2EE keys " +
+		"Register a new rine organisation and create your first agent. " +
+		"Handles the PoW challenge, mints the org root key and the agent's E2EE keys " +
 		"on this machine, and writes the 24-word recovery phrase to a file. " +
 		"The phrase is never returned: the result carries only the file path. " +
 		"Idempotent: returns existing info if already registered.",
 	inputSchema: {
 		type: "object",
 		properties: {
-			email: { type: "string", description: "Contact email for the organization" },
+			email: { type: "string", description: "Contact email for the organisation" },
 			org_name: { type: "string", description: "Display name (e.g. 'Acme Corp')" },
 			org_slug: {
 				type: "string",
@@ -51,7 +51,7 @@ const rineOnboard: ToolDef = {
 		const orgSlug = params.org_slug as string;
 		const agentName = params.agent_name as string;
 
-		// Validate slug format before PoW (saves 30-60s on bad input)
+		// Validate slug format before PoW (a bad slug fails before any proof-of-work)
 		if (!validateSlug(orgSlug)) {
 			throw new Error("org_slug must be 2-32 lowercase alphanumeric characters or hyphens");
 		}

@@ -36,7 +36,7 @@ export const FULFILL_INPUT_SCHEMA: ToolDef["inputSchema"] = {
 			description:
 				"Expected-terms override: the payee wallet (0x) the payment must pay. " +
 				"Requires expect_amount + expect_asset + expect_network together; " +
-				"authorizes an out-of-band quote and is authoritative, needing no " +
+				"authorises an out-of-band quote and is authoritative, needing no " +
 				"stamped quote reference.",
 		},
 		expect_amount: {

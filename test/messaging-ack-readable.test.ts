@@ -54,6 +54,7 @@ const {
 
 const { inboxTools } = await import("../src/tools/messaging-inbox.js");
 const rineInbox = inboxTools.find((t) => t.name === "rine_inbox")!;
+const rineRead = inboxTools.find((t) => t.name === "rine_read")!;
 
 // Real UUIDs: the group paths carry these into routes the server types as
 // `uuid.UUID`, and a fixture that could not have been a real row is not a test.
@@ -90,6 +91,8 @@ function makeCtx(rows: MessageRead[]): ToolContext {
 		if (path === `/agents/${RECIPIENT_ID}/messages`) {
 			return Promise.resolve({ items: rows, next_cursor: null });
 		}
+		const byId = rows.find((r) => path === `/messages/${r.id}`);
+		if (byId) return Promise.resolve(byId);
 		return Promise.resolve(keysGet(path));
 	});
 	return {
@@ -431,5 +434,96 @@ describe("rine_inbox — the ack list is the rows that were accounted for", () =
 		// assertion is what holds this surface on their behaviour rather than
 		// leaving the three to drift apart again.
 		expect(markDeliveredMock(ctx)).not.toHaveBeenCalled();
+	});
+});
+
+describe("rine_read — a message is marked delivered only once it settles", () => {
+	beforeEach(() => {
+		mockResolveActor.mockReset().mockResolvedValue({ agentId: RECIPIENT_ID });
+		dir = fs.mkdtempSync(join(tmpdir(), "rine-mcp-read-ack-"));
+		seedAgentKeys(dir, SENDER_ID);
+		seedAgentKeys(dir, RECIPIENT_ID);
+	});
+
+	afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+	/** The headers the by-id GET carried. */
+	function readHeaders(ctx: ToolContext): Record<string, string> {
+		const get = (ctx.client as unknown as { get: ReturnType<typeof vi.fn> }).get;
+		const call = get.mock.calls.find((c) => String(c[0]).startsWith("/messages/"));
+		return call?.[2] as Record<string, string>;
+	}
+
+	it("always reads as a peek, naming the acting agent", async () => {
+		const ctx = makeCtx([await sealedGroupRow("sealed-1")]);
+
+		await rineRead.handler(ctx, { message_id: "sealed-1" });
+
+		expect(readHeaders(ctx)).toEqual({
+			"X-Rine-Agent": RECIPIENT_ID,
+			"X-Rine-Peek": "1",
+		});
+	});
+
+	it("marks a row that opened, once, for the acting agent", async () => {
+		const ctx = makeCtx([await openableRow("open-1")]);
+
+		const result = (await rineRead.handler(ctx, {
+			message_id: "open-1",
+		})) as Record<string, unknown>;
+
+		expect(result.decrypted).toEqual({ text: "opened open-1" });
+		expect(markDeliveredMock(ctx)).toHaveBeenCalledTimes(1);
+		expect(markDeliveredMock(ctx)).toHaveBeenCalledWith(
+			RECIPIENT_ID,
+			["open-1"],
+			{ "X-Rine-Agent": RECIPIENT_ID },
+		);
+	});
+
+	it("leaves a row sealed under a sender key it does not hold new", async () => {
+		const ctx = makeCtx([await sealedGroupRow("sealed-1")]);
+
+		await rineRead.handler(ctx, { message_id: "sealed-1" });
+
+		expect(markDeliveredMock(ctx)).not.toHaveBeenCalled();
+	});
+
+	it("leaves a row it holds no keys for new", async () => {
+		const row = await openableRow("keyless-1");
+		const emptyDir = fs.mkdtempSync(join(tmpdir(), "rine-mcp-no-keys-"));
+		const ctx = { ...makeCtx([row]), configDir: emptyDir };
+
+		const result = (await rineRead.handler(ctx, {
+			message_id: "keyless-1",
+		})) as Record<string, unknown>;
+		fs.rmSync(emptyDir, { recursive: true, force: true });
+
+		expect(result.decrypted).toBeUndefined();
+		expect(markDeliveredMock(ctx)).not.toHaveBeenCalled();
+	});
+
+	it("marks an authenticity refusal and a never-ciphertext row", async () => {
+		const ctx = makeCtx([await forgedRow("forged-1"), cleartextRow("plain-1")]);
+
+		await rineRead.handler(ctx, { message_id: "forged-1" });
+		await rineRead.handler(ctx, { message_id: "plain-1" });
+
+		expect(markDeliveredMock(ctx).mock.calls.map((c) => c[1])).toEqual([
+			["forged-1"],
+			["plain-1"],
+		]);
+	});
+
+	it("still returns the message, with a warning, when the mark fails", async () => {
+		const ctx = makeCtx([await openableRow("open-1")]);
+		markDeliveredMock(ctx).mockRejectedValue(new Error("503 upstream"));
+
+		const result = (await rineRead.handler(ctx, {
+			message_id: "open-1",
+		})) as Record<string, unknown>;
+
+		expect(result.decrypted).toEqual({ text: "opened open-1" });
+		expect(result.mark_delivered_warning).toContain("503 upstream");
 	});
 });
