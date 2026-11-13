@@ -13,6 +13,7 @@ import {
 	resolveOwnerDir,
 	startupEscrowSweep,
 } from "@rine-network/core";
+import { operatorSettingFromEnv } from "./operator-env.js";
 import type { ToolContext } from "./tools/types.js";
 
 export interface ServerContext {
@@ -76,7 +77,13 @@ export function createServerContext(): ServerContext {
 	refreshIdentity();
 
 	return {
-		ctx: { client, ...dirs, apiUrl, refreshIdentity },
+		ctx: {
+			client,
+			...dirs,
+			apiUrl,
+			refreshIdentity,
+			operator: operatorSettingFromEnv(process.env),
+		},
 		sweepEscrowAtStart() {
 			inBackground(() =>
 				startupEscrowSweep(client, dirs.configDir, currentAuth()?.agentId),

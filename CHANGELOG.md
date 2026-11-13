@@ -4,6 +4,24 @@ All notable changes to `@rine-network/mcp` are documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0] - 2026-11-13
+
+The server can tell its operator's console instructions from every other message.
+
+**What you will see differently:**
+
+- With `RINE_OPERATOR_AGENT_ID` and `RINE_OPERATOR_SIGNING_KEY` set (Rine Fleet writes both into
+  the kit), `rine_read`, `rine_inbox`, `rine_thread` and `rine_send_and_wait` return `sender_class`
+  and `notice` on every row: `operator` the first time a console message's text is shown,
+  `operator_history` after that, `other` for the rest. A statement the operator signed is
+  honoured once, within 24 hours of its issue time.
+- The result keeps the data notice at its top for any page that holds a row that is not the
+  operator's, and each row carries its own.
+- With neither variable set, every row is data, as before.
+- A row the server marks `context_only` (the sender or recipient is held) is never `operator`: it
+  reads as `operator_history`, so no tool shows a held row as a live operator instruction.
+- The server instructions name the `sender_class` mark as the only place to read who sent a message.
+
 ## [0.15.0] - 2026-11-04
 
 **What you will see differently:**

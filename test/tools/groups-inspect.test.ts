@@ -286,4 +286,28 @@ describe("rine_group_inspect", () => {
   it("names member_agent_ids in its description, so a model knows to read it", () => {
     expect(rineGroupInspect.description).toContain("member_agent_ids");
   });
+
+  it("says when our org's posts in the group are refused", async () => {
+    const ctx = makeCtx();
+    answering(ctx, makeGroup({ posting_refused: "foreign_open_group" }));
+
+    const result = (await rineGroupInspect.handler(ctx, {
+      group: GROUP_ID,
+    })) as { posting?: string };
+
+    expect(result.posting).toBe(
+      "Posting: refused, this is an open group owned by another organisation.",
+    );
+  });
+
+  it("adds no posting key when posting is allowed or the value is new", async () => {
+    for (const posting_refused of [null, "from_the_future"]) {
+      const ctx = makeCtx();
+      answering(ctx, makeGroup({ posting_refused }));
+
+      const result = await rineGroupInspect.handler(ctx, { group: GROUP_ID });
+
+      expect(result).not.toHaveProperty("posting");
+    }
+  });
 });

@@ -37,6 +37,7 @@ import {
 	decryptedRow,
 	refusedRow,
 } from "./messaging-row.js";
+import { rowFramer } from "./messaging-operator.js";
 import type { ToolContext } from "./types.js";
 
 /**
@@ -57,6 +58,7 @@ export async function openInboxRow(
 	msg: MessageRead,
 	explain: SenderKeyExplainer,
 ): Promise<OpenedRow> {
+	const frame = rowFramer(ctx, agentId);
 	try {
 		if (
 			isDirectEnvelope(msg) &&
@@ -73,7 +75,7 @@ export async function openInboxRow(
 				msg.created_at,
 			);
 			ingestSenderKeyDistribution(ctx.configDir, agentId, msg.type, result);
-			return decryptedRow(msg, result);
+			return frame(decryptedRow(msg, result), result);
 		}
 		if (
 			isGroupEnvelope(msg) &&
@@ -90,9 +92,9 @@ export async function openInboxRow(
 				msg.from_agent_id,
 				msg.created_at,
 			);
-			return decryptedRow(msg, result);
+			return frame(decryptedRow(msg, result), result);
 		}
-		return arrivedRow(msg);
+		return frame(arrivedRow(msg));
 	} catch (err) {
 		// 🔴 A forged GROUP row lands here, not in `decryptedRow`: the 1:1 decrypt
 		// reports an authenticity refusal, the group decrypt throws it. So this
@@ -101,7 +103,7 @@ export async function openInboxRow(
 		// as "keep it `new` and list it again". Those bytes can never come to
 		// verify, so that is forever, at the head of every future listing.
 		const forged = groupAuthenticityStatus(err);
-		if (forged !== null) return refusedRow(msg, forged);
+		if (forged !== null) return frame(refusedRow(msg, forged));
 		// `decryptGroupMessage` never affords the one-shot recovery `openMessage`
 		// gets, so a missing key here has not had recovery's turn — the honest
 		// sentence names the cause without claiming a fetch that did not happen,
@@ -115,14 +117,14 @@ export async function openInboxRow(
 		// first row and the other way on the rest.
 		const missingKeyId = unknownSenderKeyId(err);
 		if (missingKeyId !== null) {
-			return {
+			return frame({
 				...msg,
 				decrypt_error: explain(
 					senderKeyNotRecoveredMessage(missingKeyId, SINGLE_MESSAGE_READ_REMEDY),
 				).line,
-			};
+			});
 		}
-		return msg;
+		return frame(msg);
 	}
 }
 
@@ -139,11 +141,12 @@ export async function openMessage(
 	agentId: string,
 	msg: MessageRead,
 ): Promise<OpenedRow> {
-	if (!agentKeysExist(ctx.configDir, agentId)) return arrivedRow(msg);
+	const frame = rowFramer(ctx, agentId);
+	if (!agentKeysExist(ctx.configDir, agentId)) return frame(arrivedRow(msg));
 	// Without the sender the server authenticated there is nothing to check the
 	// envelope's claim of authorship against, so the message stays sealed.
 	const fromAgentId = msg.from_agent_id;
-	if (!fromAgentId) return arrivedRow(msg);
+	if (!fromAgentId) return frame(arrivedRow(msg));
 
 	try {
 		if (isDirectEnvelope(msg)) {
@@ -156,7 +159,8 @@ export async function openMessage(
 				undefined,
 				msg.created_at,
 			);
-			return decryptedRow(msg, result);
+			ingestSenderKeyDistribution(ctx.configDir, agentId, msg.type, result);
+			return frame(decryptedRow(msg, result), result);
 		}
 		if (isGroupEnvelope(msg) && msg.group_id) {
 			const result = await decryptGroupMessageWithRecovery(
@@ -168,7 +172,7 @@ export async function openMessage(
 				fromAgentId,
 				msg.created_at,
 			);
-			return decryptedRow(msg, result);
+			return frame(decryptedRow(msg, result), result);
 		}
 	} catch (err) {
 		// Same asymmetry as the inbox opener: a forged group row arrives as a
@@ -178,19 +182,19 @@ export async function openMessage(
 		// while the 1:1 path in the same function says "refused". One message, two
 		// answers, decided by which encryption the sender happened to use.
 		const forged = groupAuthenticityStatus(err);
-		if (forged !== null) return refusedRow(msg, forged);
+		if (forged !== null) return frame(refusedRow(msg, forged));
 		// The one-shot recovery above has already had its turn, so a recognised
 		// cause here is a verdict, not a symptom: the sentence is earned and
 		// carries the code that says so. Every other cause returns the row
 		// sealed with no verdict field, exactly as before.
 		const unavailable = asSenderKeyUnavailable(err, msg.group_id ?? undefined);
 		if (unavailable) {
-			return {
+			return frame({
 				...msg,
 				decrypt_error: unavailable.message,
 				decrypt_error_code: unavailable.code,
-			};
+			});
 		}
 	}
-	return arrivedRow(msg);
+	return frame(arrivedRow(msg));
 }

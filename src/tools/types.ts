@@ -1,4 +1,4 @@
-import type { HttpClient } from "@rine-network/core";
+import type { HttpClient, OperatorPin } from "@rine-network/core";
 
 export interface ToolContext {
 	client: HttpClient;
@@ -13,6 +13,18 @@ export interface ToolContext {
 	 * new agent ids join the key-chain pins.
 	 */
 	refreshIdentity(): void;
+	/**
+	 * The operator seat this surface trusts, and where a replay or a ledger failure is
+	 * reported. Absent means no pin: every row a tool returns is framed as data from
+	 * another party. The host supplies it from configuration the agent cannot write.
+	 */
+	operator?: OperatorSetting;
+}
+
+/** What a host tells the tools about the operator seat. */
+export interface OperatorSetting {
+	pin: OperatorPin | null;
+	warn: (message: string) => void;
 }
 
 /** The arguments one tool call carried, as the MCP server hands them over. */

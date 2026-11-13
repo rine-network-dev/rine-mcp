@@ -25,6 +25,12 @@ import {
 	threadRefRequiredRefusal,
 } from "@rine-network/core";
 import {
+	THREAD_MARKS_NOTE,
+	renderThreadEntries,
+	withContentNotice,
+} from "./messaging-hidden.js";
+import { operatorContextFor } from "./messaging-operator.js";
+import {
 	ACTING_AGENT_PARAM,
 	actingAgent,
 	withActorNote,
@@ -53,6 +59,7 @@ export const rineThread: ToolDef = {
 		'someone other than the sender the server authenticated renders `text: "[unavailable]"`. ' +
 		"A group's transcript starts where the reading agent was seated: posts made " +
 		"before it joined are not readable by it. " +
+		`${THREAD_MARKS_NOTE} ` +
 		"Use this to recover the full context of a conversation or a group on demand.",
 	inputSchema: {
 		type: "object",
@@ -104,15 +111,21 @@ export const rineThread: ToolDef = {
 		// The plural helper IS the render boundary: it explains the no-sender-key
 		// cause once for this whole transcript and marks the rest, instead of a
 		// paragraph on every unopenable turn.
-		const messages = await decryptThreadRows(
-			ctx.configDir,
-			agentId,
-			data.messages ?? [],
-			ctx.client,
+		const rendered = renderThreadEntries(
+			await decryptThreadRows(
+				ctx.configDir,
+				agentId,
+				data.messages ?? [],
+				ctx.client,
+				operatorContextFor(ctx, agentId),
+			),
 		);
 
 		return withActorNote(
-			{ messages, truncated: data.truncated ?? false },
+			withContentNotice(
+				{ messages: rendered.messages, truncated: data.truncated ?? false },
+				rendered.carriesText,
+			),
 			acting,
 		);
 	},

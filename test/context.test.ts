@@ -101,6 +101,55 @@ describe("createServerContext own-identity pins", () => {
 	});
 });
 
+describe("createServerContext operator pin", () => {
+	const SEAT_ID = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
+	const SEAT_KEY = "A".repeat(43);
+
+	afterEach(() => {
+		delete process.env.RINE_OPERATOR_AGENT_ID;
+		delete process.env.RINE_OPERATOR_SIGNING_KEY;
+		delete process.env.RINE_OPERATOR_HANDLE;
+	});
+
+	it("reads the seat and its full key from the environment", () => {
+		process.env.RINE_OPERATOR_AGENT_ID = SEAT_ID;
+		process.env.RINE_OPERATOR_SIGNING_KEY = SEAT_KEY;
+
+		expect(createServerContext().ctx.operator?.pin).toEqual({
+			agentId: SEAT_ID,
+			signingKey: SEAT_KEY,
+		});
+	});
+
+	it("leaves a seat handle in the environment out of the pin, since no tool row uses one", () => {
+		process.env.RINE_OPERATOR_AGENT_ID = SEAT_ID;
+		process.env.RINE_OPERATOR_SIGNING_KEY = SEAT_KEY;
+		process.env.RINE_OPERATOR_HANDLE = "ops@acme.rine.network";
+
+		expect(createServerContext().ctx.operator?.pin).toEqual({
+			agentId: SEAT_ID,
+			signingKey: SEAT_KEY,
+		});
+	});
+
+	it("has no pin when only one of the two variables is set", () => {
+		process.env.RINE_OPERATOR_AGENT_ID = SEAT_ID;
+
+		expect(createServerContext().ctx.operator?.pin).toBeNull();
+	});
+
+	it("has no pin when the environment names no seat", () => {
+		expect(createServerContext().ctx.operator?.pin).toBeNull();
+	});
+
+	it("treats blank values as no pin", () => {
+		process.env.RINE_OPERATOR_AGENT_ID = "  ";
+		process.env.RINE_OPERATOR_SIGNING_KEY = SEAT_KEY;
+
+		expect(createServerContext().ctx.operator?.pin).toBeNull();
+	});
+});
+
 describe("createServerContext without an identity", () => {
 	it("pins no org and refuses a request with Not registered", async () => {
 		const { ctx } = createServerContext();

@@ -7,7 +7,11 @@
  */
 
 import type { RecipientTarget } from "@rine-network/core";
-import { REF_CLASS, classifyReference } from "@rine-network/core";
+import {
+	REF_CLASS,
+	classifyReference,
+	unreadableByOrgsSentence,
+} from "@rine-network/core";
 
 /** The key this notice rides under, beside `warning` and `handle_completion`. */
 const GROUP_RECIPIENT_KEY = "group_recipient";
@@ -75,4 +79,24 @@ export function withGroupRecipientNote(
 	return plainObject
 		? { ...result, [GROUP_RECIPIENT_KEY]: note }
 		: { result, [GROUP_RECIPIENT_KEY]: note };
+}
+
+/** The key the unreadable-organisations sentence rides under, beside the other notices. */
+const UNREADABLE_NOTE_KEY = "unreadable_by_orgs_note";
+
+/**
+ * A group post's result, carrying the sentence for its `unreadable_by_orgs`
+ * count when some member organisation may not be able to read the post.
+ *
+ * The count stays on the result untouched; the sentence is what a model can
+ * relay as it is. A result without the count (1:1 sends, an older server) comes
+ * back as the same object, so no green path changes.
+ */
+export function withUnreadableNote(result: unknown): unknown {
+	if (typeof result !== "object" || result === null || Array.isArray(result))
+		return result;
+	const note = unreadableByOrgsSentence(
+		(result as { unreadable_by_orgs?: number }).unreadable_by_orgs,
+	);
+	return note === undefined ? result : { ...result, [UNREADABLE_NOTE_KEY]: note };
 }

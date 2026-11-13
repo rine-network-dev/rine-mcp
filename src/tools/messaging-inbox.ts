@@ -15,6 +15,14 @@ import {
 	withPeekHeader,
 } from "@rine-network/core";
 import { openInboxRow, openMessage } from "./messaging-decrypt.js";
+import {
+	INBOX_MARKS_NOTE,
+	readCarriesText,
+	renderInboxRows,
+	renderReadRow,
+	withContentNotice,
+} from "./messaging-hidden.js";
+import { markAccountedRows } from "./messaging-inbox-mark.js";
 import { type OpenedRow, rowOpened } from "./messaging-row.js";
 import {
 	ACTING_AGENT_PARAM,
@@ -30,6 +38,7 @@ const rineInbox: ToolDef = {
 		"An opened message includes `decrypted` (plaintext payload) and `verified` (signature check). " +
 		"A message that stays sealed carries neither; one sealed under a sender key this agent " +
 		"does not hold carries `decrypt_error` saying so, and `rine_read` on it goes looking for the key. " +
+		`${INBOX_MARKS_NOTE} ` +
 		"Defaults to new (undelivered) messages only.",
 	inputSchema: {
 		type: "object",
@@ -77,39 +86,16 @@ const rineInbox: ToolDef = {
 		// — and the marker it repeats has to be that sentence's, not the earned
 		// verdict's, or the page's first row and its rest disagree.
 		const explain = senderKeyExplainer(SENDER_KEY_NOT_RECOVERED_PREVIEW);
-		const items: OpenedRow[] = [];
+		const opened: OpenedRow[] = [];
 		for (const msg of response.items) {
-			items.push(await openInboxRow(ctx, agentId, msg, explain));
+			opened.push(await openInboxRow(ctx, agentId, msg, explain));
 		}
+		// Every row is open (and any key material in it ingested) before a hidden
+		// one is dropped; hiding first would throw the key away unread. The mark
+		// below reads the opened rows, not the rendered ones: rendering strips an
+		// invite's `decrypted`, and a stripped row no longer reads as opened.
+		const { items, hidden, carriesText } = renderInboxRows(opened);
 
-		// Auto-mark as delivered only the rows this page could actually account
-		// for. The mark is what takes a row out of `?status=new`, `/poll` and SSE
-		// catch-up, and there is no un-mark route — so acking a row that came back
-		// sealed spends the only remaining chance to open it, and an unattended
-		// poller is never offered it again. Acking the whole page, readable or
-		// not, would let one ordinary browse destroy retry eligibility for a
-		// message whose key material has not arrived yet. A row that did not open
-		// therefore stays `new` and is listed again.
-		//
-		// 🔴 The two PERMANENT classes are deliberate exceptions, and both are
-		// marked even though they did not open. Neither can ever
-		// change verdict, so leaving one `new` pins it at the head of every future
-		// listing forever — the log/IO backlog a drain policy exists to prevent —
-		// and it grows by one per such message with no verb here that can clear
-		// it. An authenticity refusal is bytes a signature will never come to
-		// cover; a never-ciphertext row (`rowNeverCiphertext`, core's
-		// `not-ciphertext` verdict) was not an envelope this build opens in the
-		// first place, the live instance being the `encryption_version: "none"`
-		// row A2A cleartext writes. Only the MAY-HEAL rows change behaviour: a key
-		// that has not arrived yet, a config dir with no key material, an
-		// unclassified throw.
-		//
-		// The predicate is positive (`rowOpened`) rather than `!decrypt_error`,
-		// because `openInboxRow` returns a row with NEITHER field in three classes
-		// that never opened — see `rowOpened`'s own note. Asking the two permanent
-		// questions explicitly is what keeps the remaining class from being
-		// decided by falling off the end of that list.
-		//
 		// 🔴 `new` ONLY, never `all`. On the `new` status this call IS the read — it
 		// hands the model decrypted bodies and the mark is what stops them arriving
 		// again. `all` is a browse over history, and marking there would consume
@@ -118,21 +104,15 @@ const rineInbox: ToolDef = {
 		// and `rine-eve` both return before marking on any non-`new` status and
 		// both say so in their tool descriptions, and this surface matches them.
 		if (statusParam === "new") {
-			const ids = items
-				.filter((m) => isSettledRow(m, rowOpened(m)))
-				.map((m) => m.id);
-			if (ids.length > 0) {
-				try {
-					await ctx.client.markDelivered(agentId, ids, {
-						[ACTING_AGENT_HEADER]: agentId,
-					});
-				} catch (e) {
-					console.warn("Failed to mark messages as delivered:", e);
-				}
-			}
+			await markAccountedRows(ctx, agentId, opened);
 		}
 
-		return withActorNote({ ...response, items }, acting);
+		const shown = {
+			...response,
+			items,
+			total: response.total - hidden.length,
+		};
+		return withActorNote(withContentNotice(shown, carriesText), acting);
 	},
 };
 
@@ -140,7 +120,8 @@ const rineRead: ToolDef = {
 	name: "rine_read",
 	description:
 		"Read and decrypt a single message by ID. " +
-		"Returns full message with `decrypted` payload and `verified` signature status.",
+		"Returns the full message with `decrypted` payload and `verified` signature status. " +
+		INBOX_MARKS_NOTE,
 	inputSchema: {
 		type: "object",
 		properties: {
@@ -165,15 +146,19 @@ const rineRead: ToolDef = {
 			withPeekHeader({ [ACTING_AGENT_HEADER]: agentId }, true),
 		)) as MessageRead;
 
-		const row = await openMessage(ctx, agentId, msg);
+		const opened = await openMessage(ctx, agentId, msg);
 		const failure = await ackAfterRead(ctx.client, agentId, [msg.id], {
-			settled: isSettledRow(row, rowOpened(row)),
+			settled: isSettledRow(opened, rowOpened(opened)),
 		});
+		const shown = withContentNotice(
+			renderReadRow(opened),
+			readCarriesText(opened),
+		);
 		return withActorNote(
 			failure === null
-				? row
+				? shown
 				: {
-						...row,
+						...shown,
 						mark_delivered_warning: `Read succeeded but the message could not be marked delivered (${failure.message}); it stays new.`,
 					},
 			acting,

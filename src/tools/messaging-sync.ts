@@ -22,6 +22,11 @@ import {
 	sealForAgent,
 } from "@rine-network/core";
 import { openMessage } from "./messaging-decrypt.js";
+import {
+	readCarriesText,
+	renderReadRow,
+	withContentNotice,
+} from "./messaging-hidden.js";
 import type { OpenedRow } from "./messaging-row.js";
 import {
 	groupIsNotASyncRecipient,
@@ -167,7 +172,14 @@ const rineSendAndWait: ToolDef = {
 		const reply: OpenedRow | null = response.reply
 			? await openMessage(ctx, agentId, response.reply)
 			: null;
-		return withActorNote({ ...response, reply }, acting);
+		const shown = reply === null ? null : renderReadRow(reply);
+		return withActorNote(
+			withContentNotice(
+				{ ...response, reply: shown },
+				reply !== null && readCarriesText(reply),
+			),
+			acting,
+		);
 	},
 };
 

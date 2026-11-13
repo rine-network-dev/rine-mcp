@@ -31,7 +31,12 @@
  * tenth refuses it teaches a model that the spelling is unreliable.
  */
 
-import { GROUPS_KEY_SCOPE, groupEncryption, resolveGroupRef } from "@rine-network/core";
+import {
+	GROUPS_KEY_SCOPE,
+	groupEncryption,
+	postingLine,
+	resolveGroupRef,
+} from "@rine-network/core";
 import { GROUP_REF_PARAM, groupRefArgument } from "./group-ref.js";
 import { ACTING_AGENT_PARAM, actingHeaders } from "./tool-actors.js";
 import type { ToolDef } from "./types.js";
@@ -61,7 +66,14 @@ const rineGroupInspect: ToolDef = {
 		// does this group actually run, and is it post-quantum" — the same one the
 		// CLI prints. A second reading of the same fields here is how surfaces
 		// ended up labelling a sender-key group "MLS".
-		return { ...group, encryption: groupEncryption(group) };
+		// `posting` rides only when our org's posts here are refused, so a group
+		// that allows them reads as it did before.
+		const posting = postingLine(group);
+		return {
+			...group,
+			encryption: groupEncryption(group),
+			...(posting === null ? {} : { posting }),
+		};
 	},
 };
 

@@ -209,4 +209,17 @@ describe("rine_send — the branch is the send predicate", () => {
 
 		expect(guardCalls[0]?.serverSaysMls).toBe(true);
 	});
+
+	it("send_when_no_member_could_be_given_the_sender_key_then_the_tool_errors_with_the_refusal", async () => {
+		const ctx = makeCtx(makeGroup());
+		mockGetOrCreateSenderKey.mockRejectedValue(
+			new core.SenderKeyUndeliveredError(GROUP_ID),
+		);
+
+		const err = await send(ctx).catch((e: unknown) => e);
+
+		expect((err as Error).message).toBe(core.SENDER_KEY_UNDELIVERED_REFUSAL);
+		expect(mockEncryptGroupMessage).not.toHaveBeenCalled();
+		expect(ctx.client.post).not.toHaveBeenCalled();
+	});
 });

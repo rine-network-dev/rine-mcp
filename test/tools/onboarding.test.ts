@@ -325,6 +325,39 @@ describe("rine_agent_create", () => {
 		expect(ctx.refreshIdentity).toHaveBeenCalledTimes(1);
 	});
 
+	it("passes the exposure preset through and reports the one the agent got", async () => {
+		mockPerformAgentCreation.mockResolvedValue({
+			id: "00000000-0000-0000-0000-000000000003",
+			name: "helper",
+			handle: "helper@acme.rine.network",
+			preset: "private",
+		});
+		const ctx = makeCtx();
+
+		const result = (await rineAgentCreate.handler(ctx, {
+			name: "helper",
+			exposure: "findable",
+		})) as { exposure: string };
+
+		expect(mockPerformAgentCreation.mock.calls[0]?.[3]).toMatchObject({ exposure: "findable" });
+		expect(result.exposure).toBe("private");
+	});
+
+	it("test_create_when_the_ceiling_lowered_the_preset_then_the_result_carries_the_capped_notice", async () => {
+		mockPerformAgentCreation.mockResolvedValue({ id: "x", name: "helper", handle: "h", preset: "findable" });
+		const capped = (await rineAgentCreate.handler(makeCtx(), { name: "helper", exposure: "listed" })) as {
+			exposure_notice?: string;
+		};
+		expect(capped.exposure_notice).toBe(
+			"Capped to findable by your organisation's directory_listing ceiling (you asked for listed).",
+		);
+
+		const same = (await rineAgentCreate.handler(makeCtx(), { name: "helper", exposure: "findable" })) as {
+			exposure_notice?: string;
+		};
+		expect(same.exposure_notice).toBeUndefined();
+	});
+
 	it("ships the comparison beside the server's words", async () => {
 		const ctx = makeKeyedCtx();
 		mockPerformAgentCreation.mockResolvedValue({

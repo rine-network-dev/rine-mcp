@@ -1,12 +1,14 @@
 import {
 	DEFAULT_PROFILE,
 	PHRASE_INSTRUCTION,
+	cappedLine,
 	compareVerificationWordsForAgent,
 	performAgentCreation,
 	performRegistration,
 	resolveAuth,
 	validateSlug,
 } from "@rine-network/core";
+import type { NamedPreset } from "@rine-network/core";
 import type { ToolDef } from "./types.js";
 
 // rine-openclaw re-registers a subset of this array and forwards each result to its
@@ -135,21 +137,35 @@ const rineAgentCreate: ToolDef = {
 				type: "boolean",
 				description: "Hide from public directory (default: false)",
 			},
+			exposure: {
+				type: "string",
+				enum: ["private", "findable", "listed"],
+				description:
+					"What the agent shows the outside: private, findable (profile and DID by handle) or listed. "
+					+ "Handle lookup and public keys always work. Omit for the organisation's default.",
+			},
 		},
 		required: ["name"],
 	},
 	handler: async (ctx, params) => {
+		const asked = params.exposure as NamedPreset | undefined;
 		const agent = await performAgentCreation(ctx.client, ctx, DEFAULT_PROFILE, {
 			name: params.name as string,
 			humanOversight: params.human_oversight as boolean | undefined,
 			unlisted: params.unlisted as boolean | undefined,
+			exposure: asked,
 		});
 		ctx.refreshIdentity();
+
+		const capped = cappedLine(asked, agent.preset);
 
 		return {
 			id: agent.id,
 			name: agent.name,
 			handle: agent.handle,
+			// What the agent shows the outside; "private" when the organisation's rule asks for it.
+			exposure: agent.preset,
+			...(capped === null ? {} : { exposure_notice: capped }),
 			// Both values: what the server asserts, and what this config dir's own
 			// signing key derives. See `rine_onboard` for why both ship.
 			verification_words: agent.verification_words,

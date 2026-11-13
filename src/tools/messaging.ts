@@ -2,6 +2,7 @@ import type { GroupRead, RecipientTarget } from "@rine-network/core";
 import {
 	ACTING_AGENT_HEADER,
 	MlsInitInFlightError,
+	assertGroupPostable,
 	assertNoMlsDowngrade,
 	encryptGroupMessage,
 	getOrCreateSenderKey,
@@ -11,7 +12,7 @@ import {
 	sealAndPostMlsGroupMessage,
 	sealForAgent,
 } from "@rine-network/core";
-import { withGroupRecipientNote } from "./messaging-recipient-note.js";
+import { withGroupRecipientNote, withUnreadableNote } from "./messaging-recipient-note.js";
 import {
 	ACTING_AGENT_PARAM,
 	SEND_ACTOR_KEYS,
@@ -130,15 +131,14 @@ const rineSend: ToolDef = {
 			// precisely because those two can differ, and the caller's spelling
 			// would 404 the sender-key resolve and misroute the post.
 			const groupHandle = group.handle;
-			// The SEND question, not the render question; `groupAcceptsMlsSendOnly`
-			// documents why `mls_group_id` alone walks into a server 409 during the
-			// init window.
+			// The SEND question, not the render one: `groupAcceptsMlsSendOnly` says
+			// why `mls_group_id` alone walks into a server 409 during the init window.
 			const mlsOnly = groupAcceptsMlsSendOnly(group);
 
-			// The guard goes HERE, between the resolve and the branch, because
-			// reaching the sender-key branch has already leaked the key
-			// (`assertNoMlsDowngrade`). No fallback, no sender-key retry.
+			// The guards go HERE, between the resolve and the branch: reaching the
+			// sender-key branch has already leaked the key. No fallback, no retry.
 			assertNoMlsDowngrade(ctx.configDir, agentId, group.id, mlsOnly);
+			assertGroupPostable(group);
 
 			const post = (fields: object) =>
 				ctx.client.post(
@@ -179,11 +179,11 @@ const rineSend: ToolDef = {
 				posted = await post(result);
 			}
 
-			// Two notices, one result: the actor's `warning` and — when the
-			// recipient slot held a group ID the caller sent as if it were an
-			// agent's — this branch's own. The ladder's answer is what says so, so
-			// the record it returned is passed on rather than re-classified here.
-			return withActorNote(withGroupRecipientNote(posted, target), acting);
+			// Notices ride on one result: the actor's `warning`, the group-ID
+			// recipient note (the ladder's answer says so, so its record is passed
+			// on, not re-classified) and the unreadable-organisations sentence.
+			const noted = withGroupRecipientNote(posted, target);
+			return withActorNote(withUnreadableNote(noted), acting);
 		}
 
 		const recipientId = target.id;
