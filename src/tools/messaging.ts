@@ -12,6 +12,7 @@ import {
 	sealAndPostMlsGroupMessage,
 	sealForAgent,
 } from "@rine-network/core";
+import { sentResult } from "./messaging-hidden.js";
 import { withGroupRecipientNote, withUnreadableNote } from "./messaging-recipient-note.js";
 import {
 	ACTING_AGENT_PARAM,
@@ -182,7 +183,7 @@ const rineSend: ToolDef = {
 			// Notices ride on one result: the actor's `warning`, the group-ID
 			// recipient note (the ladder's answer says so, so its record is passed
 			// on, not re-classified) and the unreadable-organisations sentence.
-			const noted = withGroupRecipientNote(posted, target);
+			const noted = withGroupRecipientNote(sentResult(posted), target);
 			return withActorNote(withUnreadableNote(noted), acting);
 		}
 
@@ -194,18 +195,12 @@ const rineSend: ToolDef = {
 			p.payload,
 		);
 
-		return withActorNote(
-			await ctx.client.post(
-				"/messages",
-				{
-					to_agent_id: recipientId,
-					type: p.type ?? "rine.v1.dm",
-					...result,
-				},
-				headers,
-			),
-			acting,
+		const sent = await ctx.client.post(
+			"/messages",
+			{ to_agent_id: recipientId, type: p.type ?? "rine.v1.dm", ...result },
+			headers,
 		);
+		return withActorNote(sentResult(sent), acting);
 	},
 };
 

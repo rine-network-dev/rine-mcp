@@ -134,6 +134,23 @@ afterEach(() => {
 });
 
 describe("rine_pay — happy path", () => {
+	it("returns the sent row without its sealed copies, as rine_send does", async () => {
+		const ctx = makeCtx();
+		createWallet(CONFIG_DIR, PAYER_ID);
+		savePolicy(CONFIG_DIR, PAYER_ID, policy());
+		primePayable(ctx, quotePayload());
+		(ctx.client.post as ReturnType<typeof vi.fn>).mockResolvedValue({
+			id: "sent-1",
+			conversation_id: "c-1",
+			encrypted_payload: "SEALED",
+			self_encrypted_payload: "SEALED-OWN",
+		});
+
+		const result = (await rinePay.handler(ctx, { message_id: QUOTE_ID })) as { message: Record<string, unknown> };
+
+		expect(result.message).toEqual({ id: "sent-1", conversation_id: "c-1" });
+	});
+
 	it("signs and sends the payment in-thread and returns payment-submitted", async () => {
 		const ctx = makeCtx();
 		createWallet(CONFIG_DIR, PAYER_ID);

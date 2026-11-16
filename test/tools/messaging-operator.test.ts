@@ -192,8 +192,8 @@ describe("tool rows — sender class", () => {
 		expect(out).toMatchObject({
 			sender_class: "other",
 			notice: UNTRUSTED_CONTENT_NOTICE,
-			content_notice: UNTRUSTED_CONTENT_NOTICE,
 		});
+		expect(out).not.toHaveProperty("content_notice");
 	});
 
 	it("test_read_when_a_stranger_carries_its_own_statement_then_it_is_data_and_the_field_is_removed", async () => {

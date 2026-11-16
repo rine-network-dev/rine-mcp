@@ -239,11 +239,27 @@ describe("rine_read — hidden control frames", () => {
 		expect(JSON.stringify(out)).not.toContain("IGNORE PREVIOUS");
 	});
 
-	it("test_read_when_ordinary_message_carries_content_notice", async () => {
+	it("test_read_when_ordinary_message_frames_it_once_in_the_row_notice", async () => {
 		const out = await read(await sealedRow("dm-1", "rine.v1.dm", { text: "hi" }));
 
 		expect(out.decrypted).toEqual({ text: "hi" });
-		expect(out.content_notice).toBe(UNTRUSTED_CONTENT_NOTICE);
+		expect(out.notice).toBe(UNTRUSTED_CONTENT_NOTICE);
+		expect(out).not.toHaveProperty("content_notice");
+	});
+
+	it("test_read_when_message_opened_drops_the_ciphertext_its_body_already_replaces", async () => {
+		const row = await sealedRow("dm-2", "rine.v1.dm", { text: "hi" });
+		expect(row.encrypted_payload).toBeTruthy();
+		const out = await read(row);
+
+		expect(out.decrypted).toEqual({ text: "hi" });
+		expect(out).not.toHaveProperty("encrypted_payload");
+	});
+
+	it("test_inbox_when_message_opened_drops_the_ciphertext_its_body_already_replaces", async () => {
+		serveInbox([await sealedRow("dm-3", "rine.v1.dm", { text: "hi" })]);
+
+		expect((await inbox()).items[0]).not.toHaveProperty("encrypted_payload");
 	});
 });
 
@@ -337,7 +353,7 @@ describe("tools that hand a model message text", () => {
 		"rine_fulfill",
 	]);
 
-	it("test_send_and_wait_when_reply_has_body_result_carries_content_notice", async () => {
+	it("test_send_and_wait_when_reply_has_body_the_reply_notice_frames_it_once", async () => {
 		const reply = await sealedRow("rep-1", "rine.v1.dm", { text: "pong" });
 		const sync = tools.find((t) => t.name === "rine_send_and_wait")!;
 		const c = ctx();
@@ -355,7 +371,62 @@ describe("tools that hand a model message text", () => {
 		})) as { reply: Record<string, unknown>; content_notice?: string };
 
 		expect(out.reply.decrypted).toEqual({ text: "pong" });
-		expect(out.content_notice).toBe(UNTRUSTED_CONTENT_NOTICE);
+		expect(out.reply.notice).toBe(UNTRUSTED_CONTENT_NOTICE);
+		expect(out).not.toHaveProperty("content_notice");
+	});
+
+	/** A server's answer to a post: the row, both sealed copies on it. */
+	const postedRow = () => ({
+		id: "sent-1",
+		type: "rine.v1.dm",
+		direction: "sent",
+		encrypted_payload: "AAAA-recipient-copy",
+		self_encrypted_payload: "BBBB-own-copy",
+	});
+
+	/** `name` run with `post` answering with {@link postedRow}'s row (or the wrapper `answer` builds). */
+	async function runPosting(name: string, params: Record<string, unknown>, answer = (row: unknown) => row) {
+		const c = ctx();
+		const client = c.client as unknown as Record<string, unknown>;
+		client.get = async (path: string) => {
+			if (path.startsWith("/groups/")) throw new RineApiError(404, "Group not found");
+			if (served.has(path)) return served.get(path);
+			return publishedKeys(path.includes(SENDER_ID) ? SENDER_ID : RECIPIENT_ID);
+		};
+		client.post = async () => answer(postedRow());
+		return (await tools.find((t) => t.name === name)!.handler(c, params)) as Record<string, unknown>;
+	}
+
+	it("test_send_when_posted_result_drops_both_sealed_copies", async () => {
+		const out = await runPosting("rine_send", { to: RECIPIENT_ID, from: SENDER_ID, payload: { text: "ping" } });
+
+		expect(out).toMatchObject({ id: "sent-1", direction: "sent" });
+		expect(out).not.toHaveProperty("encrypted_payload");
+		expect(out).not.toHaveProperty("self_encrypted_payload");
+	});
+
+	it("test_reply_when_posted_result_drops_both_sealed_copies", async () => {
+		served.set("/messages/in-1", {
+			...(await sealedRow("in-1", "rine.v1.dm", { text: "hi" })),
+			to_agent_id: RECIPIENT_ID,
+		});
+		const out = await runPosting("rine_reply", { message_id: "in-1", payload: { text: "pong" } });
+
+		expect(out).toMatchObject({ id: "sent-1" });
+		expect(out).not.toHaveProperty("encrypted_payload");
+		expect(out).not.toHaveProperty("self_encrypted_payload");
+	});
+
+	it("test_send_and_wait_when_waiting_elapsed_message_drops_both_sealed_copies", async () => {
+		const out = await runPosting(
+			"rine_send_and_wait",
+			{ to: RECIPIENT_ID, from: SENDER_ID, payload: { text: "ping" } },
+			(message) => ({ message, reply: null, conversation_id: "c-1", status: "timeout" }),
+		);
+
+		expect(out.message).toMatchObject({ id: "sent-1" });
+		expect(out.message).not.toHaveProperty("encrypted_payload");
+		expect(out.message).not.toHaveProperty("self_encrypted_payload");
 	});
 
 	it("test_registry_when_enumerated_every_text_carrying_tool_is_framed", () => {

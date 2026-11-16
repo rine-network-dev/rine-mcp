@@ -1,3 +1,6 @@
+// The `RINE_MCP_TOOLS` allowlist, for a wrapper that execs this server with a
+// narrowed tool set and must name the variable and check its own list.
+export { NO_TOOLS_NOTE_ENV, TOOLS_ENV, selectTools } from "../tool-allowlist.js";
 export type { ToolContext, ToolDef, ToolHandler, ToolParams } from "./types.js";
 // Whether a tool call already names its acting agent, for a wrapper that would
 // otherwise default one in beside it (`rine-openclaw`'s `channels.rine.agentId`).

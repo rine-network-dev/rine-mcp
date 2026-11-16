@@ -13,6 +13,7 @@ import {
 	isControlFrameType,
 	sealForAgent,
 } from "@rine-network/core";
+import { sentResult } from "./messaging-hidden.js";
 import { actingHeaders } from "./tool-actors.js";
 import type { ToolDef } from "./types.js";
 
@@ -131,13 +132,15 @@ const rineReply: ToolDef = {
 			p.payload,
 		);
 
-		return ctx.client.post(
-			`/messages/${messageId}/reply`,
-			{
-				type: p.type ?? original.type,
-				...result,
-			},
-			{ [ACTING_AGENT_HEADER]: agentId },
+		return sentResult(
+			await ctx.client.post(
+				`/messages/${messageId}/reply`,
+				{
+					type: p.type ?? original.type,
+					...result,
+				},
+				{ [ACTING_AGENT_HEADER]: agentId },
+			),
 		);
 	},
 };

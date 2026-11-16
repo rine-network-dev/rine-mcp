@@ -23,8 +23,9 @@ import {
 } from "@rine-network/core";
 import { openMessage } from "./messaging-decrypt.js";
 import {
-	readCarriesText,
+	readNeedsContentNotice,
 	renderReadRow,
+	sentResult,
 	withContentNotice,
 } from "./messaging-hidden.js";
 import type { OpenedRow } from "./messaging-row.js";
@@ -175,8 +176,8 @@ const rineSendAndWait: ToolDef = {
 		const shown = reply === null ? null : renderReadRow(reply);
 		return withActorNote(
 			withContentNotice(
-				{ ...response, reply: shown },
-				reply !== null && readCarriesText(reply),
+				{ ...response, message: sentResult(response.message), reply: shown },
+				reply !== null && readNeedsContentNotice(reply),
 			),
 			acting,
 		);

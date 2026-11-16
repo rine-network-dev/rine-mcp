@@ -17,7 +17,7 @@ import {
 import { openInboxRow, openMessage } from "./messaging-decrypt.js";
 import {
 	INBOX_MARKS_NOTE,
-	readCarriesText,
+	readNeedsContentNotice,
 	renderInboxRows,
 	renderReadRow,
 	withContentNotice,
@@ -152,7 +152,7 @@ const rineRead: ToolDef = {
 		});
 		const shown = withContentNotice(
 			renderReadRow(opened),
-			readCarriesText(opened),
+			readNeedsContentNotice(opened),
 		);
 		return withActorNote(
 			failure === null

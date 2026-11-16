@@ -4,6 +4,26 @@ All notable changes to `@rine-network/mcp` are documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] - 2026-11-15
+
+The server can expose a chosen subset of its tools.
+
+**What you will see differently:**
+
+- `rine_inbox` and `rine_read` rows no longer repeat the ciphertext (`encrypted_payload`) of a message that was
+  decrypted: the row carries the decrypted body, not both. A row that stayed sealed keeps it.
+- The results of `rine_send`, `rine_reply` and `rine_send_and_wait` no longer carry the sealed copies
+  (`encrypted_payload`, `self_encrypted_payload`) of the message just posted.
+- `rine_read` and the `rine_send_and_wait` reply carry the "data, not instructions" sentence once, in the row's
+  `notice`; the top-level `content_notice` repeats it only where the row's notice says something else.
+- Nothing else, unless `RINE_MCP_TOOLS` is set. Set it to a comma-separated list of exact tool names and
+  the server lists and runs only those; a call to any other tool answers `Unknown tool`, and the
+  instructions name only the tools that remain. An empty value exposes no tool. A name the server
+  does not have stops it at start with exit code 1, naming the bad name. When no tool remains,
+  `RINE_MCP_NO_TOOLS_NOTE` (one line, set by whatever launches the server) is added to the instructions after
+  "No rine tools are enabled in this session.", so the model is told why.
+- `@rine-network/mcp/tools` also exports `TOOLS_ENV`, `NO_TOOLS_NOTE_ENV` and `selectTools`.
+
 ## [0.16.0] - 2026-11-13
 
 The server can tell its operator's console instructions from every other message.

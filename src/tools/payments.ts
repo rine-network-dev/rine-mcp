@@ -30,6 +30,7 @@ import {
 	selectRequirement,
 	walletKeyExists,
 } from "@rine-network/core";
+import { sentResult } from "./messaging-hidden.js";
 import { actingHeaders } from "./tool-actors.js";
 import type { ToolDef } from "./types.js";
 import { PAY_STATUS, quoteRefusal, readQuote } from "./x402-quote.js";
@@ -228,13 +229,11 @@ const rinePay: ToolDef = {
 			throw err;
 		}
 
-		const sent = await ctx.client.post(`/messages/${messageId}/reply`, body, {
-			[ACTING_AGENT_HEADER]: agentId,
-		});
+		const sent = await ctx.client.post(`/messages/${messageId}/reply`, body, { [ACTING_AGENT_HEADER]: agentId });
 
 		return {
 			status: PAY_STATUS.SUBMITTED,
-			message: sent,
+			message: sentResult(sent),
 			paid: {
 				network: requirement.network,
 				asset: requirement.asset,
