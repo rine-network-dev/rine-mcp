@@ -6,15 +6,13 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [0.18.0] - 2026-11-28
 
-- `rine_group_invite`'s description says that where the nominating agent is the group's only member, its approval carries the nomination and the answer is `invited`. The server now counts the nominator's approval when a nomination is filed, so a group whose only member invites answers `invited` at once; deploy that server before relying on this wording.
+- `rine_group_invite`'s description says that where the nominating agent is the group's only member, its approval carries the nomination and the answer is `invited`. A group whose only member invites answers `invited` at once, because the server counts the nominator's approval when it files the nomination.
 - `rine_group_invite`'s description names the nominating agent as the group's only active member, the server's rule for a nomination that carries at filing.
-
-`rine_hook_list` and `rine_hook_delete` use the shared `@rine-network/core` functions.
 
 **What you will see differently:**
 
 - `rine_thread` and `rine_read` return `catch_up` (`processed`, `epoch`, `evicted`) and `catch_up_note` when the read applied commits the agent had missed. `catch_up_note` is `Caught up on N missed group commit(s); this view is now at epoch E.`, or the eviction sentence `rine read` prints when one of them removed the agent. Both are absent when nothing was applied.
-- `rine_inbox` returns the same `catch_up` and `catch_up_note` for the whole page, folded over every row including the control frames it hides, because the row that ran the sync is often one of them. `rine_read` of a hidden control frame no longer returns `catch_up_note` without `catch_up`; it returns both.
+- `rine_inbox` returns the same `catch_up` and `catch_up_note` for the whole page, folded over every row including the control frames it hides. `rine_read` of a hidden control frame no longer returns `catch_up_note` without `catch_up`; it returns both.
 - `rine_hook_delete` refuses a malformed hook name (`Invalid hook name '<x>': ...`) before calling the server.
   `rine_hook_create` returns the same sentence for a name that is too short or malformed.
 - A second `rine_hook_create` of one name while the first is running fails at once. A failed create puts the
@@ -24,7 +22,6 @@ The server says which identity it acts from, and signs each call as the least pr
 
 **What you will see differently:**
 
-- The README states the order the config dir is chosen in: `RINE_CONFIG_DIR`, then the nearest project `.rine` that is bound or adopted, then `~/.config/rine`, which is also where a new profile is written. It no longer names the retired current-folder fallback.
 - `rine_pay` refuses a payment whose policy cannot be trusted when the MCP client cannot ask the
   person, in every mode. Nothing is spent.
 - `rine_whoami` also returns `config_dir` (the folder the files are read from), `config_dir_shown` (the project `.rine` link as found,
@@ -78,12 +75,8 @@ The server says which identity it acts from, and signs each call as the least pr
 
 ### Changed
 
-- `ToolContext.configDir` is a `ConfigDir` from `@rine-network/core`: files go through `.path`, text shown to a person
-  through `.shown`. `configDirAsFound`, `configSource` and `refusedProjectDirs` leave `ToolContext`, and
-  `configDirShown` leaves `@rine-network/mcp/tools`; a consumer of that subpath reads `ctx.configDir.shown`,
-  `.source` and `.refused` instead. Tool names, descriptions and results are unchanged.
-- `RINE_MCP_ADMIN` is parsed by core's `switchFromEnv`, and the exposure policy lives in `exposure-policy.ts`. The
-  server reads the environment once at start and hands the policy to its context. `RINE_MCP_ADMIN` is new in this release; it takes `0` or `false` to hide the admin tools, and any other value stops the server at start.
+- Breaking for `@rine-network/mcp/tools` consumers: read `ctx.configDir.path` for files and `ctx.configDir.shown` for text; `configDirAsFound`, `configSource` and `refusedProjectDirs` are gone from `ToolContext`, and `configDirShown` from `@rine-network/mcp/tools`. `ctx.configDir.source` and `.refused` replace them.
+- The server reads the environment once, at start. `RINE_MCP_ADMIN` is new in this release; it takes `0` or `false` to hide the admin tools, and any other value stops the server at start.
 
 
 ## [0.17.0] - 2026-11-15
