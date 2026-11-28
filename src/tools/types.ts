@@ -1,11 +1,16 @@
-import type { HttpClient, OperatorPin } from "@rine-network/core";
+import type { ConfigDir, HttpClient, OperatorPin } from "@rine-network/core";
 
 export interface ToolContext {
 	client: HttpClient;
-	/** The runtime dir: agent keys, branch key files and the runtime profile. */
-	configDir: string;
+	/**
+	 * The runtime dir: agent keys, branch key files and the runtime profile. Files are
+	 * read at `.path`; what a result or message shows is `.shown`.
+	 */
+	configDir: ConfigDir;
 	/** The owner dir: `root.key` and the recovery phrase. Never read by a tool that acts as an agent. */
 	ownerDir: string;
+	/** Set under `RINE_AGENT_ONLY` or `RINE_MCP_ADMIN=0`: the runtime signs from {@link configDir} alone and a tool must not read {@link ownerDir}. */
+	agentOnlyRuntime?: boolean;
 	apiUrl: string;
 	/**
 	 * Re-read the identity this process acts as. Called after a tool created the
@@ -19,6 +24,13 @@ export interface ToolContext {
 	 * another party. The host supplies it from configuration the agent cannot write.
 	 */
 	operator?: OperatorSetting;
+	/**
+	 * Ask the user a yes-or-no question through the client (a form with no fields: accept
+	 * is yes, decline and cancel are no). Present only after initialize, and only
+	 * when the client declared the `elicitation` capability; a tool that needs an answer
+	 * falls back when it is absent.
+	 */
+	elicit?: (message: string) => Promise<boolean>;
 }
 
 /** What a host tells the tools about the operator seat. */

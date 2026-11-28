@@ -11,20 +11,8 @@ import {
 	parseX402Payload,
 	requireVerifiedPlaintext,
 } from "@rine-network/core";
+import { PAY_STATUS } from "./pay-status.js";
 import type { ToolContext } from "./types.js";
-
-/** Terminal outcome statuses of rine_pay (typed — never a bare string). */
-export const PAY_STATUS = {
-	SUBMITTED: "payment-submitted",
-	NO_WALLET: "no-wallet",
-	NOT_PAYMENT_REQUIRED: "not-payment-required",
-	POLICY_REFUSED: "policy-refused",
-	ABOVE_AUTO_PAY_THRESHOLD: "above-auto-pay-threshold",
-	ALREADY_PAID: "already-paid",
-	WALLET_BUSY: "wallet-busy",
-	INAUTHENTIC_QUOTE: "inauthentic-quote",
-	SENDER_UNVERIFIABLE: "sender-unverifiable",
-} as const;
 
 /**
  * Decrypt the quote message body into its verbatim `PaymentRequired` object.
@@ -38,13 +26,13 @@ export async function readQuote(
 	original: MessageRead,
 	payeeAgentId: string,
 ): Promise<PaymentRequired> {
-	if (!agentKeysExist(ctx.configDir, agentId)) {
+	if (!agentKeysExist(ctx.configDir.path, agentId)) {
 		throw new Error(
 			`No local keys for agent ${agentId} — cannot decrypt the quote.`,
 		);
 	}
 	const decrypted = await decryptMessage(
-		ctx.configDir,
+		ctx.configDir.path,
 		agentId,
 		original.encrypted_payload,
 		ctx.client,
@@ -83,4 +71,39 @@ export function quoteRefusal(err: unknown):
 	if (err.code === X402_ERROR.SENDER_UNVERIFIABLE)
 		return { status: PAY_STATUS.SENDER_UNVERIFIABLE, reason: err.code, detail };
 	return undefined;
+}
+
+/**
+ * The status for a spend-policy refusal, or `undefined` for any other failure.
+ *
+ * At selection (`selecting`) `selectRequirement` wraps the specific per-candidate
+ * rejection (per-tx-cap-exceeded / no-policy / asset-not-allowed / ...) in
+ * `details.reason`; that actionable code is surfaced, not the generic
+ * `no-acceptable-requirement` wrapper. At reserve, the double-pay guard and the
+ * wallet lock have their own statuses.
+ */
+export function policyRefusal(
+	err: unknown,
+	selecting: boolean,
+):
+	| {
+			status:
+				| typeof PAY_STATUS.ALREADY_PAID
+				| typeof PAY_STATUS.WALLET_BUSY
+				| typeof PAY_STATUS.POLICY_REFUSED;
+			reason?: string;
+			detail: string;
+	  }
+	| undefined {
+	if (!(err instanceof X402Error)) return undefined;
+	const detail = err.message;
+	if (!selecting && err.code === X402_ERROR.ALREADY_PAID)
+		return { status: PAY_STATUS.ALREADY_PAID, detail };
+	if (!selecting && err.code === X402_ERROR.WALLET_BUSY)
+		return { status: PAY_STATUS.WALLET_BUSY, detail };
+	const reason =
+		selecting && typeof err.details?.reason === "string"
+			? err.details.reason
+			: err.code;
+	return { status: PAY_STATUS.POLICY_REFUSED, reason, detail };
 }

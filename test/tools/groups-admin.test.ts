@@ -3,6 +3,7 @@ import {
   RineApiError,
   SEATED_SIBLING_CLAUSE,
   VOTE_ELECTORATE_RULE,
+  configDirAt,
   handleCompletionNotes,
   mlsNeverFoundedSync,
 } from "@rine-network/core";
@@ -82,7 +83,7 @@ function makeCtx(): ToolContext {
       get: vi.fn().mockResolvedValue(GROUP_ROW),
       post: vi.fn(),
     } as never,
-    configDir: "/tmp/test",
+    configDir: configDirAt("/tmp/test"),
     apiUrl: "https://api.test",
   };
 }

@@ -28,6 +28,7 @@ import {
 	ingestSenderKeyDistribution,
 	isDirectEnvelope,
 	isGroupEnvelope,
+	recoveredCatchUp,
 	senderKeyNotRecoveredMessage,
 	unknownSenderKeyId,
 } from "@rine-network/core";
@@ -62,11 +63,11 @@ export async function openInboxRow(
 	try {
 		if (
 			isDirectEnvelope(msg) &&
-			agentKeysExist(ctx.configDir, agentId) &&
+			agentKeysExist(ctx.configDir.path, agentId) &&
 			msg.from_agent_id
 		) {
 			const result = await decryptMessage(
-				ctx.configDir,
+				ctx.configDir.path,
 				agentId,
 				msg.encrypted_payload,
 				ctx.client,
@@ -74,17 +75,17 @@ export async function openInboxRow(
 				undefined,
 				msg.created_at,
 			);
-			ingestSenderKeyDistribution(ctx.configDir, agentId, msg.type, result);
+			ingestSenderKeyDistribution(ctx.configDir.path, agentId, msg.type, result);
 			return frame(decryptedRow(msg, result), result);
 		}
 		if (
 			isGroupEnvelope(msg) &&
-			agentKeysExist(ctx.configDir, agentId) &&
+			agentKeysExist(ctx.configDir.path, agentId) &&
 			msg.group_id &&
 			msg.from_agent_id
 		) {
 			const result = await decryptGroupMessage(
-				ctx.configDir,
+				ctx.configDir.path,
 				agentId,
 				msg.group_id,
 				msg.encrypted_payload,
@@ -102,29 +103,26 @@ export async function openInboxRow(
 		// looking merely unreadable, which is what the caller's ack filter reads
 		// as "keep it `new` and list it again". Those bytes can never come to
 		// verify, so that is forever, at the head of every future listing.
+		const thrown = (row: OpenedRow) => frame({ ...row, ...recoveredCatchUp(err) });
 		const forged = groupAuthenticityStatus(err);
-		if (forged !== null) return frame(refusedRow(msg, forged));
+		if (forged !== null) return thrown(refusedRow(msg, forged));
 		// `decryptGroupMessage` never affords the one-shot recovery `openMessage`
 		// gets, so a missing key here has not had recovery's turn — the honest
 		// sentence names the cause without claiming a fetch that did not happen,
 		// and carries no `decrypt_error_code` (that field means the verdict
-		// already ran and lost, and this one never ran). It is still the
-		// no-sender-key cause, so it is still tiered: full sentence on this
-		// page's first such row, bounded marker after. The remedy is the narrower
-		// read this surface actually ships, not the `retrySenderKey` switch it
-		// does not expose — and the caller's explainer marks the rows after with
-		// that same sentence's marker, so the page does not answer one way on its
-		// first row and the other way on the rest.
+		// already ran and lost). It is still the no-sender-key cause, so it is
+		// tiered: full sentence on this page's first such row, the explainer's
+		// marker after, and the remedy is the narrower read this surface ships.
 		const missingKeyId = unknownSenderKeyId(err);
 		if (missingKeyId !== null) {
-			return frame({
+			return thrown({
 				...msg,
 				decrypt_error: explain(
 					senderKeyNotRecoveredMessage(missingKeyId, SINGLE_MESSAGE_READ_REMEDY),
 				).line,
 			});
 		}
-		return frame(msg);
+		return thrown(msg);
 	}
 }
 
@@ -142,7 +140,7 @@ export async function openMessage(
 	msg: MessageRead,
 ): Promise<OpenedRow> {
 	const frame = rowFramer(ctx, agentId);
-	if (!agentKeysExist(ctx.configDir, agentId)) return frame(arrivedRow(msg));
+	if (!agentKeysExist(ctx.configDir.path, agentId)) return frame(arrivedRow(msg));
 	// Without the sender the server authenticated there is nothing to check the
 	// envelope's claim of authorship against, so the message stays sealed.
 	const fromAgentId = msg.from_agent_id;
@@ -151,7 +149,7 @@ export async function openMessage(
 	try {
 		if (isDirectEnvelope(msg)) {
 			const result = await decryptMessage(
-				ctx.configDir,
+				ctx.configDir.path,
 				agentId,
 				msg.encrypted_payload,
 				ctx.client,
@@ -159,13 +157,13 @@ export async function openMessage(
 				undefined,
 				msg.created_at,
 			);
-			ingestSenderKeyDistribution(ctx.configDir, agentId, msg.type, result);
+			ingestSenderKeyDistribution(ctx.configDir.path, agentId, msg.type, result);
 			return frame(decryptedRow(msg, result), result);
 		}
 		if (isGroupEnvelope(msg) && msg.group_id) {
 			const result = await decryptGroupMessageWithRecovery(
 				ctx.client,
-				ctx.configDir,
+				ctx.configDir.path,
 				agentId,
 				msg.group_id,
 				msg.encrypted_payload,
@@ -177,24 +175,25 @@ export async function openMessage(
 	} catch (err) {
 		// Same asymmetry as the inbox opener: a forged group row arrives as a
 		// throw. The caller marks the row only if it settles, so what is at
-		// stake here is only what the model is TOLD: a row handed back with no
-		// verdict field reads as "could not open it",
-		// while the 1:1 path in the same function says "refused". One message, two
-		// answers, decided by which encryption the sender happened to use.
+		// stake is what the model is TOLD: no verdict field reads as "could not
+		// open it", where the 1:1 path says "refused" - one message, two answers.
+		// A failure after the recovery sync keeps what that sync did (`thrown`).
+		const thrown = (row: OpenedRow) => frame({ ...row, ...recoveredCatchUp(err) });
 		const forged = groupAuthenticityStatus(err);
-		if (forged !== null) return frame(refusedRow(msg, forged));
+		if (forged !== null) return thrown(refusedRow(msg, forged));
 		// The one-shot recovery above has already had its turn, so a recognised
 		// cause here is a verdict, not a symptom: the sentence is earned and
 		// carries the code that says so. Every other cause returns the row
 		// sealed with no verdict field, exactly as before.
 		const unavailable = asSenderKeyUnavailable(err, msg.group_id ?? undefined);
 		if (unavailable) {
-			return frame({
+			return thrown({
 				...msg,
 				decrypt_error: unavailable.message,
 				decrypt_error_code: unavailable.code,
 			});
 		}
+		return thrown(arrivedRow(msg));
 	}
 	return frame(arrivedRow(msg));
 }

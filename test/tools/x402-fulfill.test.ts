@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 // rine_fulfill tests. The thing under test is the
 // tool's SURFACE wiring: fetch the payment, guard (not-payment / no-keys), decrypt
 // + parse it, hand it to rine-core's SHARED payee-settle orchestration
@@ -141,7 +142,7 @@ function paymentMessage(
 function makeCtx(): ToolContext {
 	return {
 		client: { get: vi.fn(), post: vi.fn() } as never,
-		configDir: "/tmp/mcp-fulfill",
+		configDir: configDirAt("/tmp/mcp-fulfill"),
 		apiUrl: "https://api.test",
 	};
 }
@@ -221,7 +222,7 @@ describe("rine_fulfill — happy ref-bind (settles the referenced quote)", () =>
 		expect(mockSendReceipt).toHaveBeenCalledTimes(1);
 		const call = lastReceiptCall();
 		expect(call.client).toBe(ctx.client);
-		expect(call.configDir).toBe(ctx.configDir);
+		expect(call.configDir).toBe(ctx.configDir.path);
 		expect(call.payeeAgentId).toBe(PAYEE_ID);
 		expect(call.payerAgentId).toBe(PAYER_ID);
 		expect(call.messageId).toBe(PAYMENT_ID);

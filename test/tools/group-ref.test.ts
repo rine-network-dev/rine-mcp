@@ -14,7 +14,7 @@
  * wrong reason and turns every assertion below into a tautology.
  */
 
-import { JOIN_REFERENCE_RULE, RineApiError } from "@rine-network/core";
+import { JOIN_REFERENCE_RULE, RineApiError, configDirAt } from "@rine-network/core";
 import { describe, expect, it, vi } from "vitest";
 import { groupInspectTools } from "../../src/tools/groups-inspect.js";
 import { groupAdminTools } from "../../src/tools/groups-admin.js";
@@ -86,7 +86,7 @@ function ctxHolding(rows: Row[]) {
   const { get, filters } = clientHolding(rows);
   const ctx = {
     client: { get, post: vi.fn() },
-    configDir: "/tmp/test",
+    configDir: configDirAt("/tmp/test"),
     apiUrl: "https://api.test",
   } as unknown as ToolContext;
   return { ctx, get, filters };
@@ -359,7 +359,7 @@ function ctxInvitedTo(rows: Row[]): ToolContext {
   });
   return {
     client: { get, post: vi.fn() },
-    configDir: "/tmp/test",
+    configDir: configDirAt("/tmp/test"),
     apiUrl: "https://api.test",
   } as unknown as ToolContext;
 }
@@ -433,7 +433,7 @@ describe("joinGroupTarget", () => {
     );
     const ctx = {
       client: { get, post: vi.fn() },
-      configDir: "/tmp/test",
+      configDir: configDirAt("/tmp/test"),
       apiUrl: "https://api.test",
     } as unknown as ToolContext;
 

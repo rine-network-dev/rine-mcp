@@ -1,3 +1,4 @@
+import { ConfigDir, ConfigDirSource, configDirAt } from "@rine-network/core";
 // MCP funnel management tools in `rine-mcp/src/tools/hooks.ts`:
 //   rine_hook_create / rine_hook_list / rine_hook_delete  (thin wrappers cloned
 //   from rine_groups for the X-Rine-Agent resolution pattern), plus the optional
@@ -58,7 +59,7 @@ function hookCreated(
 function makeCtx(): ToolContext {
 	return {
 		client: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } as never,
-		configDir: CONFIG_DIR,
+		configDir: configDirAt(CONFIG_DIR),
 		apiUrl: "https://api.test",
 	};
 }
@@ -89,6 +90,15 @@ afterEach(() => {
 // ── rine_hook_create ────────────────────────────────────────────
 
 describe("rine_hook_create", () => {
+	it("refuses a too-short name with the sentence the CLI prints, before any call", async () => {
+		const ctx = makeCtx();
+		await expect(create.handler(ctx, { name: "ab" })).rejects.toThrow(
+			/^Invalid hook name 'ab': hook name must be at least 3 characters/,
+		);
+		expect(ctx.client.post as ReturnType<typeof vi.fn>).not.toHaveBeenCalled();
+		expect(mockResolveActor).not.toHaveBeenCalled();
+	});
+
 	// `tier: null` is the server's "omitted": `HookCreate.tier` defaults to None
 	// and the org's trust tier picks the termination.
 	it("POSTs ONLY {hook_name, tier: null} — no secret key in the request body", async () => {
@@ -124,6 +134,29 @@ describe("rine_hook_create", () => {
 		// Edge case: the tool MUST tell the operator where it stored
 		// the secret (MCP config dir may differ from the relay's box).
 		expect(JSON.stringify(result)).toContain(CONFIG_DIR);
+	});
+
+	it("names the secret under the config dir as found while writing it under the real dir", async () => {
+		// A project's `.rine` is a link into the store; the operator knows the
+		// project path, so that is the one shown. The file is the same one.
+		const asFound = join(CONFIG_DIR, "project", ".rine");
+		const ctx = {
+			...makeCtx(),
+			configDir: new ConfigDir(CONFIG_DIR, asFound, ConfigDirSource.Project),
+		};
+		(ctx.client.post as ReturnType<typeof vi.fn>).mockResolvedValue(
+			hookCreated(),
+		);
+
+		const result = (await create.handler(ctx, { name: "github" })) as Record<
+			string,
+			unknown
+		>;
+
+		const shown = join(asFound, "funnel", AGENT_ID, "github.secret");
+		expect(result.secret_stored_at).toBe(shown);
+		expect(String(result.note)).toContain(`Secret saved at ${shown}.`);
+		expect(fs.existsSync(hookSecretPath(CONFIG_DIR, AGENT_ID, "github"))).toBe(true);
 	});
 
 	it("persists the secret to {configDir}/funnel/{agentId}/{name}.secret (0600)", async () => {
@@ -244,6 +277,26 @@ describe("rine_hook_delete", () => {
 		).toContain("/funnel/hooks/github");
 		expect(result).toEqual({ ok: true });
 		expect(fs.existsSync(p)).toBe(false);
+	});
+
+	it("refuses a malformed name before resolving the agent or calling the server", async () => {
+		const ctx = makeCtx();
+		await expect(del.handler(ctx, { name: "../github" })).rejects.toThrow(
+			/^Invalid hook name '\.\.\/github': /,
+		);
+		expect(ctx.client.delete as ReturnType<typeof vi.fn>).not.toHaveBeenCalled();
+		expect(mockResolveActor).not.toHaveBeenCalled();
+	});
+
+	it("deletes a legacy 2-character name the server still accepts", async () => {
+		const ctx = makeCtx();
+		(ctx.client.delete as ReturnType<typeof vi.fn>).mockResolvedValue(
+			undefined,
+		);
+		await del.handler(ctx, { name: "ab" });
+		expect(
+			(ctx.client.delete as ReturnType<typeof vi.fn>).mock.calls[0]?.[0],
+		).toContain("/funnel/hooks/ab");
 	});
 
 	it("inputSchema requires name", () => {

@@ -8,6 +8,7 @@ import {
 	verifyIdentitySpiffe,
 	walletKeyExists,
 } from "@rine-network/core";
+import { identityFields } from "./identity-fields.js";
 import type { ToolDef } from "./types.js";
 
 const rineWhoami: ToolDef = {
@@ -25,7 +26,11 @@ const rineWhoami: ToolDef = {
 		"(EVM address + whether a spend policy is set — never key material). " +
 		"Each agent's id is reported next to its handle, which is what rine_groups' " +
 		"member_agent_ids needs: those are agent UUIDs, and this is where you " +
-		"resolve one to the agent it names — including your own.",
+		"resolve one to the agent it names — including your own. " +
+		"Also reports which config dir this process acts from (config_dir, " +
+		"config_dir_shown, source), the principals it can sign as (tiers), " +
+		"refused_project_dirs when a project folder was skipped, and, for a " +
+		"copied dir, copied_from.",
 	inputSchema: { type: "object", properties: {} },
 	async handler(ctx) {
 		// `/whoami` answers every principal kind, scoped to what this one may see.
@@ -35,17 +40,17 @@ const rineWhoami: ToolDef = {
 
 		const agents = visible.map((a) => ({
 			...a,
-			has_keys: agentKeysExist(ctx.configDir, a.id),
+			has_keys: agentKeysExist(ctx.configDir.path, a.id),
 			// x402 wallet: public address only (deriving it needs no secret to
 			// leave the process), plus a boolean policy-present flag. The wallet
 			// private key and the policy contents are NEVER surfaced.
-			wallet_address: walletKeyExists(ctx.configDir, a.id)
-				? getWalletAddress(ctx.configDir, a.id)
+			wallet_address: walletKeyExists(ctx.configDir.path, a.id)
+				? getWalletAddress(ctx.configDir.path, a.id)
 				: null,
-			has_payment_policy: loadPolicy(ctx.configDir, a.id) !== null,
+			has_payment_policy: loadPolicy(ctx.configDir.path, a.id) !== null,
 		}));
 
-		return { org, agents };
+		return { org, agents, ...identityFields(ctx, visible) };
 	},
 };
 
@@ -61,7 +66,7 @@ const rinePoll: ToolDef = {
 		properties: {},
 	},
 	async handler(ctx) {
-		const pollUrl = getProfile(ctx.configDir, DEFAULT_PROFILE)?.poll_url;
+		const pollUrl = getProfile(ctx.configDir.path, DEFAULT_PROFILE)?.poll_url;
 
 		if (!pollUrl) {
 			throw new Error(

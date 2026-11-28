@@ -69,7 +69,7 @@ async function seatApplicant(
 	try {
 		const { agentId: actingId } = await actingAgent(ctx, p);
 		await addMlsGroupMember(
-			ctx.configDir,
+			ctx.configDir.path,
 			actingId,
 			groupId,
 			applicantId,

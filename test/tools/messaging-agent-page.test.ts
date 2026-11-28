@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 /**
  * What a bare-name send costs, counted in requests.
  *
@@ -58,8 +59,8 @@ function recordingCtx(): { ctx: ToolContext; paths: string[] } {
 	});
 	return {
 		ctx: {
-			client: { get, post: vi.fn() } as never,
-			configDir: "/tmp/rine-mcp-agent-page",
+			client: { get, post: vi.fn(), localAgent: () => undefined } as never,
+			configDir: configDirAt("/tmp/rine-mcp-agent-page"),
 			apiUrl: "https://api.test",
 		},
 		paths,

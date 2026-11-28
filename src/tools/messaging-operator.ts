@@ -27,7 +27,7 @@ export function operatorContextFor(
 	return {
 		pin: ctx.operator?.pin ?? null,
 		selfAgentId: agentId,
-		configDir: ctx.configDir,
+		configDir: ctx.configDir.path,
 		now: Date.now,
 		warn: ctx.operator?.warn ?? (() => {}),
 	};

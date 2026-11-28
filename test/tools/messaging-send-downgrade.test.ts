@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 // `rine_send` into a group refuses a downgrade.
 //
 // This is the widest surface the guard has to hold on: OpenClaw inherits these
@@ -74,7 +75,7 @@ function makeCtx(group: Record<string, unknown>): ToolContext {
 			get: vi.fn(async () => ({ items: [group] })),
 			post: vi.fn(async () => ({ id: "msg-1" })),
 		},
-		configDir: CONFIG_DIR,
+		configDir: configDirAt(CONFIG_DIR),
 		apiUrl: "https://api.test",
 	} as never;
 }

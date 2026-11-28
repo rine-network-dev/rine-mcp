@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 // Every decrypt on the MCP read path passes the row's own `created_at`.
 //
 // The key generation a message opens under is chosen by the instant the server
@@ -35,7 +36,7 @@ const { openInboxRow, openMessage } = await import(
 );
 const core = await import("@rine-network/core");
 
-const ctx = { client: {}, configDir: "/tmp/cfg" } as unknown as ToolContext;
+const ctx = { client: {}, configDir: configDirAt("/tmp/cfg") } as unknown as ToolContext;
 const decrypted = { payload: { text: "hi" }, verified: true };
 
 function row(encryption_version: string, extra: object = {}) {

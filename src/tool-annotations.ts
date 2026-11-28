@@ -1,0 +1,57 @@
+import { Risk, operationByMcp } from "@rine-network/core";
+import {
+	type ConfirmClass,
+	REQUIRES_USER_INTERACTION_META,
+	carriesMarker,
+} from "./confirm-classes.js";
+import type { ToolDef } from "./tools/types.js";
+
+/** The MCP tool annotation hints. They are hints: a client may use them to decide what to ask about. */
+export interface ToolAnnotations {
+	readOnlyHint?: boolean;
+	destructiveHint?: boolean;
+	openWorldHint?: boolean;
+}
+
+/** The hints an operation's risk carries. */
+export function annotationsFor(risk: Risk): ToolAnnotations {
+	switch (risk) {
+		case Risk.Read:
+			return { readOnlyHint: true };
+		case Risk.Outward:
+		case Risk.Money:
+			return { openWorldHint: true };
+		case Risk.Irreversible:
+			return { destructiveHint: true };
+		case Risk.SelfWrite:
+			return { readOnlyHint: false };
+	}
+}
+
+/** A tool as ListTools reports it. */
+export interface ListedTool {
+	name: string;
+	description: string;
+	inputSchema: Record<string, unknown>;
+	annotations?: ToolAnnotations;
+	_meta?: Record<string, unknown>;
+}
+
+/** The ListTools entries: every exposed tool with its risk hints, and the marker on the ones in `confirm`. */
+export function listedTools(
+	exposed: readonly ToolDef[],
+	confirm: ReadonlySet<ConfirmClass>,
+): ListedTool[] {
+	return exposed.map((tool) => {
+		const op = operationByMcp(tool.name);
+		return {
+			name: tool.name,
+			description: tool.description,
+			inputSchema: tool.inputSchema,
+			...(op !== undefined && { annotations: annotationsFor(op.risk) }),
+			...(carriesMarker(tool.name, confirm) && {
+				_meta: { [REQUIRES_USER_INTERACTION_META]: true },
+			}),
+		};
+	});
+}

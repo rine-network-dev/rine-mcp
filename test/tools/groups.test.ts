@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 import {
   ACTOR_SURFACES,
   GROUP_READERS_NOTICE,
@@ -89,8 +90,9 @@ function makeCtx(): ToolContext {
     client: {
       get: vi.fn().mockResolvedValue(GROUP_ROW),
       post: vi.fn(),
+      localAgent: () => undefined,
     } as never,
-    configDir: "/tmp/test",
+    configDir: configDirAt("/tmp/test"),
     apiUrl: "https://api.test",
   };
 }

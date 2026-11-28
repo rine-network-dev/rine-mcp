@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 /**
  * `rine_thread` — which transcript the tool reads, and what it refuses.
  *
@@ -27,7 +28,7 @@ function makeCtx(routes: Record<string, unknown> = {}) {
 	});
 	const ctx = {
 		client: { get, post: vi.fn() } as never,
-		configDir: "/tmp/rine-thread-test",
+		configDir: configDirAt("/tmp/rine-thread-test"),
 		apiUrl: "https://api.test",
 	} as ToolContext;
 	return { ctx, get };

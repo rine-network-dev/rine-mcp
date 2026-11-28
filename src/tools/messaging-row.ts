@@ -17,18 +17,26 @@
 // import, not as anything at a distance.
 import {
 	a2aCleartextPayload,
+	foldCatchUps,
 	isA2aCleartext,
 	isRefusedDecrypt,
+	type CatchUpCarrier,
 	type MessageDecryptResult,
 	markA2aCleartext,
+	reportedCatchUp,
 	type A2aCleartextMark,
 	type MessageRead,
 	type SENDER_KEY_UNAVAILABLE_CODE,
+	type ThreadCatchUp,
 	type VerificationStatus,
 } from "@rine-network/core";
 
 /** A message row the tools got a verdict on: that verdict, plus the body when trusted. */
-export type DecryptedRow = MessageRead & Partial<A2aCleartextMark> & {
+export type DecryptedRow = MessageRead &
+	Partial<A2aCleartextMark> &
+	// What opening this row did to a closed group's local MLS state, as the
+	// listing that holds it folds and reports it (`splitThreadCatchUp`).
+	CatchUpCarrier & {
 	/** Absent on a row that stayed sealed for the one explained cause. */
 	verified?: boolean;
 	verification_status?: VerificationStatus;
@@ -106,7 +114,22 @@ export function decryptedRow(
 		decrypted: JSON.parse(result.plaintext),
 		verified: result.verified,
 		verification_status: result.verificationStatus,
+		...reportedCatchUp(result),
 	};
+}
+
+/** For the descriptions of the tools that open received mail or a transcript: where the catch-up shows up. */
+export const CATCH_UP_NOTE =
+	"A read that applied missed group commits leads with `catch_up_note`.";
+
+/**
+ * What opening these rows did to a closed group's local MLS state, folded into
+ * ONE answer (`null` when nothing was applied). Taken from every opened row,
+ * before any is dropped from the render: the row whose read ran the sync is
+ * often a control frame the model never sees.
+ */
+export function rowsCatchUp(rows: readonly OpenedRow[]): ThreadCatchUp | null {
+	return foldCatchUps(rows.map((row) => ("catch_up" in row ? row.catch_up : undefined)));
 }
 
 /**

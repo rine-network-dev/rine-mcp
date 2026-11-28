@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 /**
  * `rine_group_join` and the one MLS failure it does NOT swallow.
  *
@@ -69,7 +70,7 @@ function makeCtx(
       get: vi.fn().mockResolvedValue({ items: [MEMBER_ROW] }),
       post: vi.fn().mockImplementation(post),
     } as never,
-    configDir: "/tmp/test",
+    configDir: configDirAt("/tmp/test"),
     apiUrl: "https://api.test",
   };
 }

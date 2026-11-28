@@ -18,10 +18,12 @@
 
 import {
 	ACTING_AGENT_HEADER,
+	catchUpFields,
 	THREAD_REF_SURFACES,
 	decryptThreadRows,
 	readThreadPage,
 	resolveThreadRef,
+	splitThreadCatchUp,
 	threadRefRequiredRefusal,
 } from "@rine-network/core";
 import {
@@ -30,6 +32,7 @@ import {
 	withContentNotice,
 } from "./messaging-hidden.js";
 import { operatorContextFor } from "./messaging-operator.js";
+import { CATCH_UP_NOTE } from "./messaging-row.js";
 import {
 	ACTING_AGENT_PARAM,
 	actingAgent,
@@ -55,12 +58,13 @@ export const rineThread: ToolDef = {
 		"Returns every turn (yours and the peer's, or every member's) ordered " +
 		"oldest→newest, each tagged `direction` (sent/received), with the decrypted " +
 		"`text` and signature `verification_status`. " +
-		"A turn the caller cannot decrypt, whose signature is invalid, or that is signed by " +
-		'someone other than the sender the server authenticated renders `text: "[unavailable]"`. ' +
+		"A turn the caller cannot decrypt, or whose signature is invalid or does not match the " +
+		'sender the server authenticated, renders `text: "[unavailable]"`. ' +
 		"A group's transcript starts where the reading agent was seated: posts made " +
 		"before it joined are not readable by it. " +
+		`${CATCH_UP_NOTE} ` +
 		`${THREAD_MARKS_NOTE} ` +
-		"Use this to recover the full context of a conversation or a group on demand.",
+		"Use this to recover the full context on demand.",
 	inputSchema: {
 		type: "object",
 		properties: {
@@ -111,19 +115,30 @@ export const rineThread: ToolDef = {
 		// The plural helper IS the render boundary: it explains the no-sender-key
 		// cause once for this whole transcript and marks the rest, instead of a
 		// paragraph on every unopenable turn.
-		const rendered = renderThreadEntries(
+		// Summarised from every row before the hidden ones are dropped: the row
+		// whose read ran the catch-up is often a control frame.
+		const { entries, catchUp } = splitThreadCatchUp(
 			await decryptThreadRows(
-				ctx.configDir,
+				ctx.configDir.path,
 				agentId,
 				data.messages ?? [],
 				ctx.client,
 				operatorContextFor(ctx, agentId),
 			),
 		);
+		const rendered = renderThreadEntries(entries);
 
 		return withActorNote(
 			withContentNotice(
-				{ messages: rendered.messages, truncated: data.truncated ?? false },
+				{
+					messages: rendered.messages,
+					truncated: data.truncated ?? false,
+					// What reading this transcript did to a closed group's local MLS
+					// state, and the sentence `rine read` prints for it. Present only
+					// when commits were applied or this agent was evicted: absence says
+					// nothing was repaired, not that the agent is current.
+					...catchUpFields(catchUp),
+				},
 				rendered.carriesText,
 			),
 			acting,

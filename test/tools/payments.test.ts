@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 // rine_pay tests. The thing under test is the tool's wiring of the
 // message plane to rine-core's REAL wallet/policy/x402 logic: quote decrypt →
 // policy select (deny-by-default + caps) → EIP-3009 sign → in-thread send →
@@ -22,11 +23,18 @@ vi.mock("@rine-network/core", async (importOriginal) => {
 		...orig,
 		decryptMessage: (...a: unknown[]) => mockDecryptMessage(...a),
 		sealForAgent: (...a: unknown[]) => mockSealForAgent(...a),
+		sealedX402Body: (await import("../fixtures/sealed-body.js")).sealedBodyOver((...a) => mockSealForAgent(...a)),
 		agentKeysExist: (...a: unknown[]) => mockAgentKeysExist(...a),
 	};
 });
 
-const { createWallet, savePolicy, readDailySpent, X402_QUOTE_REF_KEY } =
+const {
+	AdminTierUnavailableError,
+	createWallet,
+	savePolicy,
+	readDailySpent,
+	X402_QUOTE_REF_KEY,
+} =
 	await import("@rine-network/core");
 const { paymentTools } = await import("../../src/tools/payments.js");
 
@@ -79,7 +87,7 @@ function quoteMessage(
 function makeCtx(): ToolContext {
 	return {
 		client: { get: vi.fn(), post: vi.fn() } as never,
-		configDir: CONFIG_DIR,
+		configDir: configDirAt(CONFIG_DIR),
 		apiUrl: "https://api.test",
 	};
 }
@@ -418,6 +426,20 @@ describe("rine_pay — reserve-under-lock + double-pay guard", () => {
 		).rejects.toThrow("boom");
 		// Debit reserved before transmit is permanent — the failed send never refunds.
 		expect(readDailySpent(CONFIG_DIR, PAYER_ID)).toBe(100000n);
+	});
+});
+
+describe("rine_pay — agent-only runtime", () => {
+	it("rethrows the tier refusal instead of calling the quote unparseable", async () => {
+		const ctx = makeCtx();
+		createWallet(CONFIG_DIR, PAYER_ID);
+		savePolicy(CONFIG_DIR, PAYER_ID, policy());
+		primePayable(ctx, quotePayload());
+		mockDecryptMessage.mockRejectedValue(new AdminTierUnavailableError());
+
+		await expect(
+			rinePay.handler(ctx, { message_id: QUOTE_ID }),
+		).rejects.toBeInstanceOf(AdminTierUnavailableError);
 	});
 });
 

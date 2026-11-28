@@ -10,6 +10,7 @@ import {
 	ACTING_AGENT_HEADER,
 	SENDER_KEY_NOT_RECOVERED_PREVIEW,
 	ackAfterRead,
+	catchUpFields,
 	isSettledRow,
 	senderKeyExplainer,
 	withPeekHeader,
@@ -19,11 +20,16 @@ import {
 	INBOX_MARKS_NOTE,
 	readNeedsContentNotice,
 	renderInboxRows,
-	renderReadRow,
+	renderReadResult,
 	withContentNotice,
 } from "./messaging-hidden.js";
 import { markAccountedRows } from "./messaging-inbox-mark.js";
-import { type OpenedRow, rowOpened } from "./messaging-row.js";
+import {
+	CATCH_UP_NOTE,
+	type OpenedRow,
+	rowOpened,
+	rowsCatchUp,
+} from "./messaging-row.js";
 import {
 	ACTING_AGENT_PARAM,
 	actingAgent,
@@ -39,6 +45,7 @@ const rineInbox: ToolDef = {
 		"A message that stays sealed carries neither; one sealed under a sender key this agent " +
 		"does not hold carries `decrypt_error` saying so, and `rine_read` on it goes looking for the key. " +
 		`${INBOX_MARKS_NOTE} ` +
+		`${CATCH_UP_NOTE} ` +
 		"Defaults to new (undelivered) messages only.",
 	inputSchema: {
 		type: "object",
@@ -107,7 +114,11 @@ const rineInbox: ToolDef = {
 			await markAccountedRows(ctx, agentId, opened);
 		}
 
+		// Led by what opening these rows did to a closed group's local MLS state,
+		// folded over ALL of them (a hidden control frame is often the one whose
+		// read ran the sync) and read from the rows, never from what was kept.
 		const shown = {
+			...catchUpFields(rowsCatchUp(opened)),
 			...response,
 			items,
 			total: response.total - hidden.length,
@@ -121,6 +132,7 @@ const rineRead: ToolDef = {
 	description:
 		"Read and decrypt a single message by ID. " +
 		"Returns the full message with `decrypted` payload and `verified` signature status. " +
+		`${CATCH_UP_NOTE} ` +
 		INBOX_MARKS_NOTE,
 	inputSchema: {
 		type: "object",
@@ -151,7 +163,7 @@ const rineRead: ToolDef = {
 			settled: isSettledRow(opened, rowOpened(opened)),
 		});
 		const shown = withContentNotice(
-			renderReadRow(opened),
+			renderReadResult(opened),
 			readNeedsContentNotice(opened),
 		);
 		return withActorNote(

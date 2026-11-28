@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 /**
  * How a tool row says who sent it: the operator's current word, an earlier
  * operator message, or another party. Real keys, real sealing and real decrypt
@@ -58,7 +59,7 @@ function ctx(pinned: boolean): ToolContext {
 			post: vi.fn(),
 			markDelivered: vi.fn(),
 		} as never,
-		configDir: dir,
+		configDir: configDirAt(dir),
 		ownerDir: join(dir, "owner"),
 		apiUrl: "https://api.test",
 		refreshIdentity: vi.fn(),

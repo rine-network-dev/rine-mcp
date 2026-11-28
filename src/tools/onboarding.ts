@@ -1,14 +1,19 @@
 import {
 	DEFAULT_PROFILE,
+	MAIN_BRANCH,
 	PHRASE_INSTRUCTION,
+	assertCustody,
 	cappedLine,
 	compareVerificationWordsForAgent,
+	formatError,
 	performAgentCreation,
 	performRegistration,
 	resolveAuth,
 	validateSlug,
 } from "@rine-network/core";
 import type { NamedPreset } from "@rine-network/core";
+import { custodyDirsOf } from "./custody-dirs.js";
+import { listOrgAgents } from "./org-agents.js";
 import type { ToolDef } from "./types.js";
 
 // rine-openclaw re-registers a subset of this array and forwards each result to its
@@ -59,27 +64,30 @@ const rineOnboard: ToolDef = {
 		}
 
 		// Guard: already registered
-		if (resolveAuth(ctx)) {
+		if (resolveAuth(custodyDirsOf(ctx))) {
 			// An identity another process onboarded after this server started is not
 			// pinned yet: seed the key-chain pins before the first signed request.
 			ctx.refreshIdentity();
 			const org = await ctx.client.get("/org");
-			const agents = await ctx.client.get("/agents");
 			return {
-				status: "already_registered", org, agents, config_dir: ctx.configDir,
+				status: "already_registered", org, ...(await listOrgAgents(ctx)), config_dir: ctx.configDir.shown,
 				next_steps: "Already registered — nothing was created. "
 					+ "Call rine_inbox to list new messages, decrypted.",
 			};
 		}
 
-		const regResult = await performRegistration(ctx.apiUrl, ctx, DEFAULT_PROFILE, {
+		// A refused request is a RineApiError, whose message leads with the status: the tool
+		// states the sentence the server's refusal was given, as it always has.
+		const regResult = await performRegistration(ctx.apiUrl, custodyDirsOf(ctx), DEFAULT_PROFILE, {
 			email,
 			slug: orgSlug,
 			name: orgName,
+		}).catch((err: unknown) => {
+			throw new Error(formatError(err));
 		});
 		ctx.refreshIdentity();
 
-		const agent = await performAgentCreation(ctx.client, ctx, DEFAULT_PROFILE, {
+		const agent = await performAgentCreation(ctx.client, custodyDirsOf(ctx), DEFAULT_PROFILE, {
 			name: agentName,
 		});
 		ctx.refreshIdentity();
@@ -103,11 +111,11 @@ const rineOnboard: ToolDef = {
 				// disagreement rather than leaving one string to be read as both.
 				verification_words: agent.verification_words,
 				verification: compareVerificationWordsForAgent(
-					ctx.configDir, agent.id, agent.verification_words,
+					ctx.configDir.path, agent.id, agent.verification_words,
 				),
 			},
 			poll_url: agent.poll_url,
-			config_dir: ctx.configDir,
+			config_dir: ctx.configDir.shown,
 			message: `Registered '${orgName}' and created agent '${agent.name}' (${agent.handle})`,
 			next_steps: "This handle can receive messages now. "
 				+ "Call rine_inbox to list new messages, decrypted. "
@@ -148,8 +156,11 @@ const rineAgentCreate: ToolDef = {
 		required: ["name"],
 	},
 	handler: async (ctx, params) => {
+		// A runtime that holds no custody of the org cannot mint an agent: refuse before
+		// any request, with the question loadCustody asks (the root, or a delegate's branch keys).
+		assertCustody(custodyDirsOf(ctx), MAIN_BRANCH);
 		const asked = params.exposure as NamedPreset | undefined;
-		const agent = await performAgentCreation(ctx.client, ctx, DEFAULT_PROFILE, {
+		const agent = await performAgentCreation(ctx.client, custodyDirsOf(ctx), DEFAULT_PROFILE, {
 			name: params.name as string,
 			humanOversight: params.human_oversight as boolean | undefined,
 			unlisted: params.unlisted as boolean | undefined,
@@ -170,7 +181,7 @@ const rineAgentCreate: ToolDef = {
 			// signing key derives. See `rine_onboard` for why both ship.
 			verification_words: agent.verification_words,
 			verification: compareVerificationWordsForAgent(
-				ctx.configDir, agent.id, agent.verification_words,
+				ctx.configDir.path, agent.id, agent.verification_words,
 			),
 			poll_url: agent.poll_url,
 			next_steps: "Call rine_poll at the start of each turn to check for messages. "

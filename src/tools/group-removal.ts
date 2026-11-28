@@ -56,17 +56,17 @@ export async function leaveGroup(
 	const group = await readGroup(ctx, groupId);
 	// Sampled before the wipe: it is the fallback for the sentence below when the
 	// group itself could not be read.
-	const heldMlsState = loadMlsState(ctx.configDir, agentId, groupId) !== null;
+	const heldMlsState = loadMlsState(ctx.configDir.path, agentId, groupId) !== null;
 
 	await deleteGroupMember(
 		ctx.client,
-		ctx.configDir,
+		ctx.configDir.path,
 		groupId,
 		agentId,
 		undefined,
 		{ [ACTING_AGENT_HEADER]: agentId },
 	);
-	const wipe = retireLocalGroupState(ctx.configDir, agentId, groupId);
+	const wipe = retireLocalGroupState(ctx.configDir.path, agentId, groupId);
 
 	return withActorNote(
 		{
@@ -111,7 +111,7 @@ export async function removeGroupMember(
 	const acting = await namedActingAgent(ctx, p);
 	const removal = await deleteGroupMember(
 		ctx.client,
-		ctx.configDir,
+		ctx.configDir.path,
 		groupId,
 		targetId,
 		async () => (await actingAgent(ctx, p)).agentId,

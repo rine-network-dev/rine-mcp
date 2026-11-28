@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 /**
  * `rine_inbox` must stop consuming rows it could not read: it marks delivered
  * only the rows that actually decrypted, and leaves the rest for another look.
@@ -101,7 +102,7 @@ function makeCtx(rows: MessageRead[]): ToolContext {
 			post: vi.fn(),
 			markDelivered: vi.fn().mockResolvedValue({ marked: 0 }),
 		} as never,
-		configDir: dir,
+		configDir: configDirAt(dir),
 		ownerDir: join(dir, "owner"),
 		apiUrl: "https://api.test",
 		refreshIdentity: vi.fn(),
@@ -492,7 +493,7 @@ describe("rine_read — a message is marked delivered only once it settles", () 
 	it("leaves a row it holds no keys for new", async () => {
 		const row = await openableRow("keyless-1");
 		const emptyDir = fs.mkdtempSync(join(tmpdir(), "rine-mcp-no-keys-"));
-		const ctx = { ...makeCtx([row]), configDir: emptyDir };
+		const ctx = { ...makeCtx([row]), configDir: configDirAt(emptyDir) };
 
 		const result = (await rineRead.handler(ctx, {
 			message_id: "keyless-1",

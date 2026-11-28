@@ -138,7 +138,7 @@ const rineSend: ToolDef = {
 
 			// The guards go HERE, between the resolve and the branch: reaching the
 			// sender-key branch has already leaked the key. No fallback, no retry.
-			assertNoMlsDowngrade(ctx.configDir, agentId, group.id, mlsOnly);
+			assertNoMlsDowngrade(ctx.configDir.path, agentId, group.id, mlsOnly);
 			assertGroupPostable(group);
 
 			const post = (fields: object) =>
@@ -157,7 +157,7 @@ const rineSend: ToolDef = {
 				if (group.mls_group_id == null)
 					throw new MlsInitInFlightError(groupHandle);
 				posted = await sealAndPostMlsGroupMessage(
-					{ configDir: ctx.configDir, agentId, client: ctx.client },
+					{ configDir: ctx.configDir.path, agentId, client: ctx.client },
 					group.id,
 					p.payload,
 					post,
@@ -165,13 +165,13 @@ const rineSend: ToolDef = {
 			} else {
 				const { state, groupId } = await getOrCreateSenderKey(
 					ctx.client,
-					ctx.configDir,
+					ctx.configDir.path,
 					agentId,
 					groupHandle,
 					extraHeaders,
 				);
 				const { result } = await encryptGroupMessage(
-					ctx.configDir,
+					ctx.configDir.path,
 					agentId,
 					groupId,
 					state,
@@ -190,7 +190,7 @@ const rineSend: ToolDef = {
 		const recipientId = target.id;
 		const result = await sealForAgent(
 			ctx.client,
-			ctx.configDir,
+			ctx.configDir.path,
 			{ senderAgentId: agentId, recipientAgentId: recipientId },
 			p.payload,
 		);

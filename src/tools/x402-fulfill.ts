@@ -34,7 +34,7 @@ import {
 import { actingHeaders } from "./tool-actors.js";
 import type { ToolContext, ToolDef } from "./types.js";
 import { FULFILL_INPUT_SCHEMA } from "./x402-fulfill-schema.js";
-import { PAY_STATUS } from "./x402-quote.js";
+import { PAY_STATUS } from "./pay-status.js";
 
 const rineFulfill: ToolDef = {
 	name: "rine_fulfill",
@@ -92,7 +92,7 @@ const rineFulfill: ToolDef = {
 		if (!payeeAgentId || !payerAgentId) {
 			throw new Error("Payment is missing sender/recipient — cannot fulfil.");
 		}
-		if (!agentKeysExist(ctx.configDir, payeeAgentId)) {
+		if (!agentKeysExist(ctx.configDir.path, payeeAgentId)) {
 			return {
 				status: "no-keys",
 				detail: `No local E2EE keys for agent ${payeeAgentId} — cannot decrypt the payment.`,
@@ -109,7 +109,7 @@ const rineFulfill: ToolDef = {
 		);
 
 		const decrypted = await decryptMessage(
-			ctx.configDir,
+			ctx.configDir.path,
 			payeeAgentId,
 			message.encrypted_payload,
 			ctx.client,
@@ -140,7 +140,7 @@ const rineFulfill: ToolDef = {
 			}
 			const sent = await sendReceipt({
 				client: ctx.client,
-				configDir: ctx.configDir,
+				configDir: ctx.configDir.path,
 				payeeAgentId,
 				payerAgentId,
 				messageId,
@@ -177,7 +177,7 @@ const rineFulfill: ToolDef = {
 				payment: pp,
 				expected,
 				client: ctx.client,
-				configDir: ctx.configDir,
+				configDir: ctx.configDir.path,
 				payeeAgentId,
 				conversationId: message.conversation_id,
 			});
@@ -185,7 +185,7 @@ const rineFulfill: ToolDef = {
 			if (!(err instanceof X402Error)) throw err;
 			const sent = await sendReceipt({
 				client: ctx.client,
-				configDir: ctx.configDir,
+				configDir: ctx.configDir.path,
 				payeeAgentId,
 				payerAgentId,
 				messageId,
@@ -220,7 +220,7 @@ const rineFulfill: ToolDef = {
 
 		const sent = await sendReceipt({
 			client: ctx.client,
-			configDir: ctx.configDir,
+			configDir: ctx.configDir.path,
 			payeeAgentId,
 			payerAgentId,
 			messageId,

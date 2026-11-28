@@ -4,13 +4,13 @@
  * type or version stays exactly as it arrived.
  */
 import type { MessageRead, SenderKeyExplainer } from "@rine-network/core";
-import { A2A_CLEARTEXT_NOTICE } from "@rine-network/core";
+import { A2A_CLEARTEXT_NOTICE, configDirAt } from "@rine-network/core";
 import { describe, expect, it } from "vitest";
 import { openInboxRow, openMessage } from "../src/tools/messaging-decrypt.js";
 import type { ToolContext } from "../src/tools/types.js";
 
 const AGENT = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
-const ctx = { configDir: "/nonexistent" } as ToolContext;
+const ctx = { configDir: configDirAt("/nonexistent") } as ToolContext;
 const explain = (() => {
 	throw new Error("an A2A row has no sender-key cause to explain");
 }) as unknown as SenderKeyExplainer;

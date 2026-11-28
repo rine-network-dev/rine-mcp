@@ -49,7 +49,7 @@ async function foundMls(
 ): Promise<MlsAdmissionResult | undefined> {
 	if (group.enrollment_policy === "open") return undefined;
 	try {
-		return await initMlsGroup(ctx.configDir, agentId, group.id, ctx.client, {
+		return await initMlsGroup(ctx.configDir.path, agentId, group.id, ctx.client, {
 			[ACTING_AGENT_HEADER]: agentId,
 		});
 	} catch (e) {

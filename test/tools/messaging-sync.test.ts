@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 import type { RecipientTarget } from "@rine-network/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "../../src/tools/types.js";
@@ -45,7 +46,7 @@ const RECIPIENT_ID = "b2c3d4e5-f607-4182-93a4-b5c6d7e8f902";
 function makeCtx(): ToolContext {
 	return {
 		client: { get: vi.fn(), post: vi.fn() } as never,
-		configDir: "/tmp/test",
+		configDir: configDirAt("/tmp/test"),
 		ownerDir: "/tmp/test-owner",
 		apiUrl: "https://api.test",
 		refreshIdentity: vi.fn(),
@@ -377,7 +378,7 @@ describe("rine_send_and_wait", () => {
 
 		expect(mockSealForAgent).toHaveBeenCalledWith(
 			ctx.client,
-			ctx.configDir,
+			ctx.configDir.path,
 			{ senderAgentId: AGENT_ID, recipientAgentId: RECIPIENT_ID },
 			{ text: "ping" },
 		);

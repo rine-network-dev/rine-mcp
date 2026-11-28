@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 // `rine_send` into a group our org's rule has closed to our posts refuses
 // before anything is sealed.
 //
@@ -44,7 +45,7 @@ function makeCtx(
 			get: vi.fn(async () => ({ items: [group] })),
 			post: vi.fn(async () => ({ id: "msg-1", ...postBody })),
 		},
-		configDir: "/tmp/test-rine-mcp-refused",
+		configDir: configDirAt("/tmp/test-rine-mcp-refused"),
 		apiUrl: "https://api.test",
 	} as never;
 }

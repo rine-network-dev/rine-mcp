@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -75,7 +76,7 @@ const rineReply = replyTools.find((t) => t.name === "rine_reply")!;
 function makeCtx(): ToolContext {
 	return {
 		client: { get: vi.fn(), post: vi.fn() } as never,
-		configDir: "/tmp/test",
+		configDir: configDirAt("/tmp/test"),
 		ownerDir: "/tmp/test-owner",
 		apiUrl: "https://api.test",
 		refreshIdentity: vi.fn(),
@@ -171,7 +172,7 @@ describe("rine_send — short-handle normalization", () => {
 
 		// The seal is keyed by the rine group UUID (group.id), never the latch.
 		expect(mockSealAndPost).toHaveBeenCalledWith(
-			{ configDir: ctx.configDir, agentId: "sender-uuid", client: ctx.client },
+			{ configDir: ctx.configDir.path, agentId: "sender-uuid", client: ctx.client },
 			"group-uuid",
 			{ text: "hi" },
 			expect.any(Function),
@@ -596,7 +597,7 @@ describe("messaging — hpke-hybrid-v2 path", () => {
 	function makeRealCtx(): ToolContext {
 		return {
 			client: { get: vi.fn(), post: vi.fn(), markDelivered: vi.fn() } as never,
-			configDir: dir,
+			configDir: configDirAt(dir),
 			ownerDir: join(dir, "owner"),
 			apiUrl: "https://api.test",
 			refreshIdentity: vi.fn(),
@@ -1013,7 +1014,7 @@ describe("messaging — sender-key-unavailable (group)", () => {
 	function makeRealCtx(): ToolContext {
 		return {
 			client: { get: vi.fn(), post: vi.fn(), markDelivered: vi.fn() } as never,
-			configDir: dir,
+			configDir: configDirAt(dir),
 			ownerDir: join(dir, "owner"),
 			apiUrl: "https://api.test",
 			refreshIdentity: vi.fn(),

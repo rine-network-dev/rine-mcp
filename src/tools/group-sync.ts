@@ -46,13 +46,13 @@ export async function syncGroupState(
 	const actingId = acting.agentId;
 	try {
 		const result = await recoverGroup(
-			ctx.configDir,
+			ctx.configDir.path,
 			actingId,
 			group,
 			ctx.client,
 			{ [ACTING_AGENT_HEADER]: actingId },
 		);
-		const markers = listGapMarkers(ctx.configDir, actingId);
+		const markers = listGapMarkers(ctx.configDir.path, actingId);
 		const said = describeMlsRecovery(ref, result);
 		return withActorNote(
 			// The caller's own spelling: `describeMlsRecovery` takes a `groupRef`

@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "../../src/tools/types.js";
 
@@ -30,7 +31,7 @@ function makeCtx(): ToolContext {
 			post: vi.fn(),
 			markDelivered: vi.fn(),
 		} as never,
-		configDir: "/tmp/test",
+		configDir: configDirAt("/tmp/test"),
 		apiUrl: "https://api.test",
 	};
 }

@@ -83,7 +83,7 @@ export async function asGroupAccessError(
 	if (namesASeatedSibling(err.detail)) return err;
 	try {
 		const { agentId } = await actingAgent(ctx, p);
-		if (!holdsMlsState(ctx.configDir, agentId, groupId)) return err;
+		if (!holdsMlsState(ctx.configDir.path, agentId, groupId)) return err;
 	} catch {
 		// Cannot tell which agent is reading, or the id is not a group id we
 		// could hold state under. Either way this is not provably an eviction.

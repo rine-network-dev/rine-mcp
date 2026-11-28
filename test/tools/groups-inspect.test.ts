@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { groupInspectTools } from "../../src/tools/groups-inspect.js";
 import { routedGet } from "./group-routes.js";
@@ -20,7 +21,7 @@ const rineGroupInspect = groupInspectTools.find(
 function makeCtx(): ToolContext {
   return {
     client: { get: vi.fn(), post: vi.fn() } as never,
-    configDir: "/tmp/test",
+    configDir: configDirAt("/tmp/test"),
     apiUrl: "https://api.test",
   };
 }

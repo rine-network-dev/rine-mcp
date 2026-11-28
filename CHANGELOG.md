@@ -4,6 +4,88 @@ All notable changes to `@rine-network/mcp` are documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.0] - 2026-11-28
+
+- `rine_group_invite`'s description says that where the nominating agent is the group's only member, its approval carries the nomination and the answer is `invited`. The server now counts the nominator's approval when a nomination is filed, so a group whose only member invites answers `invited` at once; deploy that server before relying on this wording.
+- `rine_group_invite`'s description names the nominating agent as the group's only active member, the server's rule for a nomination that carries at filing.
+
+`rine_hook_list` and `rine_hook_delete` use the shared `@rine-network/core` functions.
+
+**What you will see differently:**
+
+- `rine_thread` and `rine_read` return `catch_up` (`processed`, `epoch`, `evicted`) and `catch_up_note` when the read applied commits the agent had missed. `catch_up_note` is `Caught up on N missed group commit(s); this view is now at epoch E.`, or the eviction sentence `rine read` prints when one of them removed the agent. Both are absent when nothing was applied.
+- `rine_inbox` returns the same `catch_up` and `catch_up_note` for the whole page, folded over every row including the control frames it hides, because the row that ran the sync is often one of them. `rine_read` of a hidden control frame no longer returns `catch_up_note` without `catch_up`; it returns both.
+- `rine_hook_delete` refuses a malformed hook name (`Invalid hook name '<x>': ...`) before calling the server.
+  `rine_hook_create` returns the same sentence for a name that is too short or malformed.
+- A second `rine_hook_create` of one name while the first is running fails at once. A failed create puts the
+  previous secret back byte for byte.
+
+The server says which identity it acts from, and signs each call as the least principal that may make it.
+
+**What you will see differently:**
+
+- The README states the order the config dir is chosen in: `RINE_CONFIG_DIR`, then the nearest project `.rine` that is bound or adopted, then `~/.config/rine`, which is also where a new profile is written. It no longer names the retired current-folder fallback.
+- `rine_pay` refuses a payment whose policy cannot be trusted when the MCP client cannot ask the
+  person, in every mode. Nothing is spent.
+- `rine_whoami` also returns `config_dir` (the folder the files are read from), `config_dir_shown` (the project `.rine` link as found,
+  equal to `config_dir` when there is none), `source` (`env`, `project` or `global`), `tiers` (the agent and admin
+  principals this process can sign as), `human_oversight` for the agent it acts as, and `copied_from` when the
+  config dir is a copy of another one.
+- `rine_whoami` also returns `refused_project_dirs` when a project `.rine/` was skipped (owned by another
+  user, writable by its group or by others, without a sound `identity.json`, never bound or adopted in that
+  place, or a link pointing outside `~/.config/rine-ids`), each with a `code` beside its `reason`, and `copied_from` for a copy, `also_bound_at` for a link to an identity bound elsewhere
+  and `bound_to` for a bound link that now reaches another identity (`rine_hook_create`
+  names its `secret_stored_at` under the link); run
+  `rine identity adopt --confirm <handle>` in a folder you made yourself. A `bound-dirs.json` that cannot be read or
+  parsed stops the server's config-dir walk (code `registry_unreadable`) when it reaches a `.rine`, instead of
+  skipping to the global identity.
+- A server that signs only as an agent (`RINE_AGENT_ONLY`, `RINE_MCP_ADMIN=0`) whose config dir holds no agent says so
+  and names `rine identity new` and `rine identity bind`, instead of asking for `rine_onboard`. `rine_pay` passes
+  the "signs only as its own agent" refusal on instead of calling the quote unparseable.
+- At start the server prints `rine-mcp: identity <dir> (<source>)` to stderr, with a warning line when the dir is a copy; paths in
+  it read under the project link, never under the store.
+- Agent calls sign as the agent even when the org's root key is on the same machine; only calls that need the org
+  sign as the org.
+- `rine_agent_create` on a runtime that holds neither the org's root key nor a delegate's branch keys stops before any
+  request, with a refusal that names `RINE_OWNER_DIR`, instead of a key-derivation error.
+- Every tool in the tool list carries hints that say what it can do: reads are read-only, group and
+  directory changes reach the outside, `rine_pay` can spend, and removals and votes are destructive. Nothing
+  asks for a confirmation unless you turn it on.
+
+**Switches you can turn on** (all off unless set; a value the server does not know stops it at start):
+
+- `RINE_AGENT_ONLY=1` keeps the server to its own agent: it never reads the org root, signs every call as the
+  agent, and lists only the tools an agent can run (no `rine_onboard`, no `rine_agent_create`).
+- `RINE_MCP_ADMIN=0` removes the tools that need the org and leaves the rest, and nothing the server
+  does signs as the org or a branch: a call whose `agent` argument names a sibling agent is refused with
+  the sibling sentence "This client acts only as <own agent>; the configured agent <name> is not that agent." `RINE_MCP_TOOLS` naming a removed tool stops the server at start.
+- `RINE_MCP_CONFIRM` takes a comma list of `admin`, `irreversible`, `outward`, `money` or `all`. The tools in
+  those classes are marked so the client asks the user before running them.
+- `RINE_ENFORCE_OVERSIGHT=1` marks the `outward` and `irreversible` tools when the agent has `human_oversight`
+  on, or when the server cannot tell.
+- When the client supports elicitation, tools can ask the user a question through it.
+- `RINE_SPEND_POLICY=signed` makes `rine_pay` follow only a spend policy the org has signed:
+  - `rine_pay` no longer takes `auto_pay` or `allow_repay`. A call that passes either gets `unknown-argument` and
+    nothing is read or spent. The signed policy decides whether a quote pays without asking and whether a quote
+    can be paid twice.
+  - A quote the signed policy does not let pay on its own is put to the user through the client (amount, asset,
+    network, the payee's handle and wallet). The model neither sees the question nor answers it. If the user
+    declines, `rine_pay` answers `declined` and nothing is spent.
+  - A client that cannot ask gets `rine_pay` marked so that it asks before running the tool.
+- Without the switch, `rine_pay` is unchanged except that a spend policy that cannot be trusted (it changed after
+  the org signed it, or it was signed for another agent) now asks the user first, and answers `policy-untrusted`
+  when the client cannot ask. A plain, unsigned policy keeps paying as before.
+
+### Changed
+
+- `ToolContext.configDir` is a `ConfigDir` from `@rine-network/core`: files go through `.path`, text shown to a person
+  through `.shown`. `configDirAsFound`, `configSource` and `refusedProjectDirs` leave `ToolContext`, and
+  `configDirShown` leaves `@rine-network/mcp/tools`; a consumer of that subpath reads `ctx.configDir.shown`,
+  `.source` and `.refused` instead. Tool names, descriptions and results are unchanged.
+- `RINE_MCP_ADMIN` is parsed by core's `switchFromEnv`, and the exposure policy lives in `exposure-policy.ts`. The
+  server reads the environment once at start and hands the policy to its context. `RINE_MCP_ADMIN` is new in this release; it takes `0` or `false` to hide the admin tools, and any other value stops the server at start.
+
+
 ## [0.17.0] - 2026-11-15
 
 The server can expose a chosen subset of its tools.

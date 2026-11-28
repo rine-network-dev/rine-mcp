@@ -142,7 +142,7 @@ const rineSendAndWait: ToolDef = {
 		const recipientId = target.id;
 		const result = await sealForAgent(
 			ctx.client,
-			ctx.configDir,
+			ctx.configDir.path,
 			{ senderAgentId: agentId, recipientAgentId: recipientId },
 			p.payload,
 		);

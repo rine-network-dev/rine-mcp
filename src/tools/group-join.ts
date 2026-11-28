@@ -59,7 +59,7 @@ export async function joinGroup(
 		const seated = await seatedMemberAfterConflict(
 			err,
 			{
-				configDir: ctx.configDir,
+				configDir: ctx.configDir.path,
 				groupId,
 				client: ctx.client,
 				actingAgent: async () => agentId,
@@ -91,7 +91,7 @@ async function establishJoinedMls(
 	headers: Record<string, string>,
 ): Promise<void> {
 	const res = await establishMlsMembership(
-		ctx.configDir,
+		ctx.configDir.path,
 		agentId,
 		groupId,
 		ctx.client,

@@ -204,3 +204,48 @@ describe("sweepEscrowAtStart", () => {
 		expect(mockStartupEscrowSweep).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe("createServerContext identity dir", () => {
+	it("reports the config dir and the rung that chose it", () => {
+		const { ctx } = createServerContext();
+
+		expect(ctx.configDir.path).toBe(configDir);
+		expect(ctx.configDir.source).toBe("env");
+	});
+
+	it("signs an agent-tier request as the agent while the owner dir holds the root", async () => {
+		seedOwner();
+		seedAgentKeys(configDir, AGENT_ID);
+		saveProfiles(configDir, {
+			default: {
+				org_id: ORG_ID,
+				principal: principalString({ kind: PrincipalKind.Agent, agentId: AGENT_ID }),
+			},
+		});
+		const bodies: string[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (url: string, init?: { body?: unknown }) => {
+				if (String(url).endsWith("/oauth/token")) {
+					bodies.push(String(init?.body));
+					return new Response(
+						JSON.stringify({ access_token: "t", expires_in: 900, token_type: "bearer" }),
+						{ status: 200 },
+					);
+				}
+				return new Response("{}", { status: 200 });
+			}),
+		);
+		try {
+			const { ctx } = createServerContext();
+			await ctx.client.get("/whoami");
+		} finally {
+			vi.unstubAllGlobals();
+		}
+
+		expect(bodies.length).toBeGreaterThan(0);
+		const assertion = decodeURIComponent(bodies[0]!.match(/client_assertion=([^&]+)/)?.[1] ?? "");
+		const claims = JSON.parse(Buffer.from(assertion.split(".")[1]!, "base64url").toString());
+		expect(claims.sub).toBe(`agent:${AGENT_ID}`);
+	});
+});

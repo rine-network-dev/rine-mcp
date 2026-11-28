@@ -91,7 +91,7 @@ export async function reclaimGroupLeaves(
 	const acting = await actingAgent(ctx, p);
 	const actingId = acting.agentId;
 	const result = await resumeMlsGroupAdmission(
-		ctx.configDir,
+		ctx.configDir.path,
 		actingId,
 		groupId,
 		ctx.client,

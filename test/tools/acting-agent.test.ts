@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 // The acting-agent ladder, as an MCP caller reaches it.
 //
 // 🔴 This file mocks NOTHING of `@rine-network/core`'s resolution: every other
@@ -53,8 +54,8 @@ function makeCtx(agents: object[] = [BOT]): {
 		return { items: [] };
 	});
 	const ctx = {
-		client: { get, post: vi.fn(), delete: vi.fn() },
-		configDir: "/tmp/rine-actor-test",
+		client: { get, post: vi.fn(), delete: vi.fn(), localAgent: () => undefined },
+		configDir: configDirAt("/tmp/rine-actor-test"),
 		apiUrl: "https://api.test",
 	} as unknown as ToolContext;
 	return { ctx, get };
@@ -178,7 +179,7 @@ describe("rung 3 — RINE_AGENT", () => {
 
 		await rineHookList.handler(ctx, {});
 
-		expect(get).toHaveBeenCalledWith(`/agents/${OPS.id}/funnel/hooks`);
+		expect(get).toHaveBeenCalledWith(`/agents/${OPS.id}/funnel/hooks`, {});
 	});
 
 	it("loses silently to the actor the call names — a lower rung never refuses", async () => {
@@ -187,7 +188,7 @@ describe("rung 3 — RINE_AGENT", () => {
 
 		await rineHookList.handler(ctx, { agent: "bot" });
 
-		expect(get).toHaveBeenCalledWith(`/agents/${BOT.id}/funnel/hooks`);
+		expect(get).toHaveBeenCalledWith(`/agents/${BOT.id}/funnel/hooks`, {});
 	});
 
 	it("gives a header-only verb the actor it would otherwise not resolve", async () => {
@@ -215,7 +216,7 @@ describe("rungs 4 and 5 — the org's only agent, then a refusal", () => {
 
 		await rineHookList.handler(ctx, {});
 
-		expect(get).toHaveBeenCalledWith(`/agents/${BOT.id}/funnel/hooks`);
+		expect(get).toHaveBeenCalledWith(`/agents/${BOT.id}/funnel/hooks`, {});
 	});
 
 	it("names every agent and how this surface chooses one", async () => {
@@ -249,7 +250,7 @@ describe("a one-agent org acts on a value that named nobody", () => {
 
 		const result = await rineHookList.handler(ctx, { agent: "null" });
 
-		expect(get).toHaveBeenCalledWith(`/agents/${BOT.id}/funnel/hooks`);
+		expect(get).toHaveBeenCalledWith(`/agents/${BOT.id}/funnel/hooks`, {});
 		expect(result).toMatchObject({
 			warning:
 				"Ignored agent 'null': this org has one agent, so " +
@@ -281,7 +282,7 @@ describe("a one-agent org acts on a value that named nobody", () => {
 
 		await rineHookList.handler(ctx, { agent: bogus });
 
-		expect(get).toHaveBeenCalledWith(`/agents/${bogus}/funnel/hooks`);
+		expect(get).toHaveBeenCalledWith(`/agents/${bogus}/funnel/hooks`, {});
 		expect(get).not.toHaveBeenCalledWith("/agents", undefined, undefined);
 	});
 

@@ -68,7 +68,7 @@ async function admitToMls(
 	try {
 		if (plural) {
 			return await resumeMlsGroupAdmission(
-				ctx.configDir,
+				ctx.configDir.path,
 				inviterId,
 				groupId,
 				ctx.client,
@@ -78,7 +78,7 @@ async function admitToMls(
 		const first = inviteeIds[0];
 		if (first === undefined) return undefined;
 		await addMlsGroupMember(
-			ctx.configDir,
+			ctx.configDir.path,
 			inviterId,
 			groupId,
 			first,
@@ -114,7 +114,7 @@ async function notifyInvitees(
 		try {
 			await sendGroupInviteNotification(
 				ctx.client,
-				ctx.configDir,
+				ctx.configDir.path,
 				inviterId,
 				inviteeId,
 				{ group_id: group.id, group_handle: group.handle, message },

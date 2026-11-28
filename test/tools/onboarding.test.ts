@@ -2,12 +2,21 @@ import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+	AGENT_ONLY_LIST_NOTICE,
+	ConfigDir,
+	ConfigDirSource,
+	NoCustodyError,
+	RineApiError,
+	saveBranchSecrets,
+	saveProfiles,
 	deriveAgent,
 	deriveBranch,
 	deriveOrg,
+	saveRoot,
 	verificationWordsForKey,
 } from "@rine-network/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toolErrorMessage } from "../../src/tool-error.js";
 import type { ToolContext } from "../../src/tools/types.js";
 import { FIXTURE_ROOT, seedAgentKeys } from "@rine-network/core/testing";
 
@@ -32,11 +41,15 @@ const { onboardingTools } = await import("../../src/tools/onboarding.js");
 const rineOnboard = onboardingTools.find((t) => t.name === "rine_onboard")!;
 const rineAgentCreate = onboardingTools.find((t) => t.name === "rine_agent_create")!;
 
+let ownerDir: string;
+
 function makeCtx(configDir = "/tmp/test"): ToolContext {
+	const admin = { get: vi.fn() };
+	const client = { get: vi.fn(), post: vi.fn(), asAdmin: vi.fn(() => admin) };
 	return {
-		client: { get: vi.fn(), post: vi.fn() } as never,
-		configDir,
-		ownerDir: "/tmp/test-owner",
+		client: client as never,
+		configDir: new ConfigDir(configDir, configDir, ConfigDirSource.Env),
+		ownerDir,
 		apiUrl: "https://api.test",
 		refreshIdentity: vi.fn(),
 	};
@@ -61,6 +74,8 @@ function makeKeyedCtx(): ToolContext {
 
 beforeEach(() => {
 	keyedConfigDir = fs.mkdtempSync(join(tmpdir(), "rine-mcp-onboard-"));
+	ownerDir = fs.mkdtempSync(join(tmpdir(), "rine-mcp-onboard-owner-"));
+	saveRoot(ownerDir, FIXTURE_ROOT);
 	seedAgentKeys(keyedConfigDir, KEYED_AGENT_ID);
 	const branch = deriveBranch(deriveOrg(FIXTURE_ROOT), "main");
 	keyedWords = verificationWordsForKey(
@@ -70,6 +85,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	fs.rmSync(keyedConfigDir, { recursive: true, force: true });
+	fs.rmSync(ownerDir, { recursive: true, force: true });
 });
 
 function resetAllMocks(): void {
@@ -91,9 +107,8 @@ describe("rine_onboard", () => {
 		mockValidateSlug.mockReturnValue(true);
 		const org = { id: "org-1", name: "Acme", slug: "acme" };
 		const agents = { items: [{ id: "a1", name: "bot" }], total: 1 };
-		(ctx.client.get as ReturnType<typeof vi.fn>)
-			.mockResolvedValueOnce(org)
-			.mockResolvedValueOnce(agents);
+		(ctx.client.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce(org);
+		(ctx.client.asAdmin().get as ReturnType<typeof vi.fn>).mockResolvedValueOnce(agents);
 
 		const result = (await rineOnboard.handler(ctx, validParams)) as {
 			status: string; config_dir: string; org: unknown; agents: unknown;
@@ -108,6 +123,32 @@ describe("rine_onboard", () => {
 		expect(ctx.refreshIdentity).toHaveBeenCalledTimes(1);
 	});
 
+	it("lists the whole org as the admin tier when the runtime holds the org root", async () => {
+		const ctx = makeCtx();
+		mockResolveAuth.mockReturnValue({ signer: {}, orgId: "org-1" });
+		mockValidateSlug.mockReturnValue(true);
+		(ctx.client.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({});
+
+		const result = (await rineOnboard.handler(ctx, validParams)) as Record<string, unknown>;
+
+		expect(ctx.client.asAdmin().get).toHaveBeenCalledWith("/agents");
+		expect(result).not.toHaveProperty("agents_note");
+	});
+
+	it("lists the acting agent only, and says so, when the runtime is agent-only", async () => {
+		const ctx = { ...makeCtx(), agentOnlyRuntime: true };
+		mockResolveAuth.mockReturnValue({ signer: {}, orgId: "org-1" });
+		mockValidateSlug.mockReturnValue(true);
+		const get = ctx.client.get as ReturnType<typeof vi.fn>;
+		get.mockResolvedValueOnce({}).mockResolvedValueOnce({ items: [{ id: "a1" }] });
+
+		const result = (await rineOnboard.handler(ctx, validParams)) as Record<string, unknown>;
+
+		expect(get).toHaveBeenLastCalledWith("/agents");
+		expect(ctx.client.asAdmin().get).not.toHaveBeenCalled();
+		expect(result.agents_note).toBe(AGENT_ONLY_LIST_NOTICE);
+	});
+
 	it("rejects invalid slug before network call", async () => {
 		const ctx = makeCtx();
 		mockResolveAuth.mockReturnValue(undefined);
@@ -120,8 +161,29 @@ describe("rine_onboard", () => {
 		expect(mockPerformRegistration).not.toHaveBeenCalled();
 	});
 
+	it("shows a project's .rine link as config_dir when already registered", async () => {
+		const ctx = {
+			...makeCtx(),
+			configDir: new ConfigDir(
+				"/home/u/.config/rine-ids/project.app",
+				"/work/app/.rine",
+				ConfigDirSource.Project,
+			),
+		};
+		mockResolveAuth.mockReturnValue({ signer: {}, orgId: "org-1" });
+		mockValidateSlug.mockReturnValue(true);
+		(ctx.client.get as ReturnType<typeof vi.fn>).mockResolvedValue({});
+
+		const result = (await rineOnboard.handler(ctx, validParams)) as { config_dir: string };
+
+		expect(result.config_dir).toBe("/work/app/.rine");
+	});
+
 	it("completes full registration flow", async () => {
-		const ctx = makeCtx();
+		const ctx = {
+			...makeCtx(),
+			configDir: new ConfigDir("/tmp/test", "/work/app/.rine", ConfigDirSource.Project),
+		};
 		mockResolveAuth.mockReturnValue(undefined);
 		mockValidateSlug.mockReturnValue(true);
 		mockPerformRegistration.mockResolvedValue({
@@ -139,21 +201,22 @@ describe("rine_onboard", () => {
 
 		const result = (await rineOnboard.handler(ctx, validParams)) as {
 			status: string; agent: { handle: string }; poll_url: string;
-			recovery_phrase_file: string;
+			recovery_phrase_file: string; config_dir: string;
 		};
 
 		expect(result.status).toBe("registered");
+		expect(result.config_dir).toBe("/work/app/.rine");
 		expect(result.agent.handle).toBe("bot@acme.rine.network");
 		expect(result.poll_url).toBe("https://api.test/poll/tok");
 		expect(result.recovery_phrase_file).toBe("/tmp/test/recovery-phrase.txt");
 
 		// Core functions called with correct params
 		expect(mockPerformRegistration).toHaveBeenCalledWith(
-			"https://api.test", ctx, "default",
+			"https://api.test", { configDir: ctx.configDir.path, ownerDir: ctx.ownerDir }, "default",
 			{ email: "a@b.com", slug: "acme", name: "Acme" },
 		);
 		expect(mockPerformAgentCreation).toHaveBeenCalledWith(
-			ctx.client, ctx, "default",
+			ctx.client, { configDir: ctx.configDir.path, ownerDir: ctx.ownerDir }, "default",
 			{ name: "bot" },
 		);
 		expect(ctx.refreshIdentity).toHaveBeenCalledTimes(2);
@@ -189,11 +252,11 @@ describe("rine_onboard", () => {
 		}
 
 		expect(mockPerformRegistration).toHaveBeenCalledWith(
-			"https://api.test", ctx, "default",
+			"https://api.test", { configDir: ctx.configDir.path, ownerDir: ctx.ownerDir }, "default",
 			{ email: "a@b.com", slug: "acme", name: "Acme" },
 		);
 		expect(mockPerformAgentCreation).toHaveBeenCalledWith(
-			ctx.client, ctx, "default",
+			ctx.client, { configDir: ctx.configDir.path, ownerDir: ctx.ownerDir }, "default",
 			{ name: "bot" },
 		);
 	});
@@ -262,6 +325,18 @@ describe("rine_onboard", () => {
 			.rejects.toThrow("Conflict: Slug already taken");
 	});
 
+	it("states a refused registration by its sentence, not behind the status", async () => {
+		const ctx = makeCtx();
+		mockResolveAuth.mockReturnValue(undefined);
+		mockValidateSlug.mockReturnValue(true);
+		mockPerformRegistration.mockRejectedValue(
+			new RineApiError(409, "Conflict: Slug already taken"),
+		);
+
+		await expect(rineOnboard.handler(ctx, validParams))
+			.rejects.toMatchObject({ message: "Conflict: Slug already taken" });
+	});
+
 	it("propagates rate limit errors", async () => {
 		const ctx = makeCtx();
 		mockResolveAuth.mockReturnValue(undefined);
@@ -301,6 +376,49 @@ describe("rine_agent_create", () => {
 		resetAllMocks();
 	});
 
+	it("test_create_when_the_owner_dir_holds_no_root_then_it_refuses_with_the_custody_sentence_and_asks_nothing", async () => {
+		const ctx = makeCtx();
+		fs.rmSync(ownerDir, { recursive: true, force: true });
+		fs.mkdirSync(ownerDir);
+
+		const refused = await rineAgentCreate.handler(ctx, { name: "helper" }).catch((e: unknown) => e);
+
+		expect(refused).toBeInstanceOf(NoCustodyError);
+		expect(toolErrorMessage(refused)).toBe(
+			`There is no org root in ${ownerDir} and no key for branch 'main' in /tmp/test, so this runtime cannot create an agent or rotate its keys. ` +
+				"Run it where the org root lives, or point RINE_OWNER_DIR at it.",
+		);
+		expect(mockPerformAgentCreation).not.toHaveBeenCalled();
+		expect(ctx.client.post).not.toHaveBeenCalled();
+	});
+
+	it("test_create_when_a_delegate_holds_the_branch_keys_then_it_passes_the_precheck", async () => {
+		const configDir = fs.mkdtempSync(join(tmpdir(), "rine-mcp-delegate-"));
+		const org = deriveOrg(FIXTURE_ROOT);
+		saveBranchSecrets(configDir, deriveBranch(org, "main"));
+		saveProfiles(configDir, {
+			default: { org_id: org.orgId, principal: `branch:${org.orgId}:main`, branch: "main" },
+		});
+		fs.rmSync(ownerDir, { recursive: true, force: true });
+		fs.mkdirSync(ownerDir);
+		mockPerformAgentCreation.mockResolvedValue({
+			id: "00000000-0000-0000-0000-000000000003",
+			name: "helper",
+			handle: "helper@acme.rine.network",
+			verification_words: "echo foxtrot",
+			poll_url: "https://api.test/poll/tok3",
+		});
+
+		try {
+			const created = (await rineAgentCreate.handler(makeCtx(configDir), { name: "helper" })) as { id: string };
+
+			expect(created.id).toBe("00000000-0000-0000-0000-000000000003");
+			expect(mockPerformAgentCreation).toHaveBeenCalledTimes(1);
+		} finally {
+			fs.rmSync(configDir, { recursive: true, force: true });
+		}
+	});
+
 	it("creates agent with poll_url", async () => {
 		const ctx = makeCtx();
 		mockPerformAgentCreation.mockResolvedValue({
@@ -319,7 +437,7 @@ describe("rine_agent_create", () => {
 		expect(result.handle).toBe("helper@acme.rine.network");
 		expect(result.poll_url).toBe("https://api.test/poll/tok2");
 		expect(mockPerformAgentCreation).toHaveBeenCalledWith(
-			ctx.client, ctx, "default",
+			ctx.client, { configDir: ctx.configDir.path, ownerDir: ctx.ownerDir }, "default",
 			{ name: "helper", humanOversight: undefined, unlisted: undefined },
 		);
 		expect(ctx.refreshIdentity).toHaveBeenCalledTimes(1);
@@ -415,7 +533,7 @@ describe("rine_agent_create", () => {
 		await rineAgentCreate.handler(ctx, { name: "stealth", human_oversight: false, unlisted: true });
 
 		expect(mockPerformAgentCreation).toHaveBeenCalledWith(
-			ctx.client, ctx, "default",
+			ctx.client, { configDir: ctx.configDir.path, ownerDir: ctx.ownerDir }, "default",
 			{ name: "stealth", humanOversight: false, unlisted: true },
 		);
 	});

@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SpiffeVerificationError } from "@rine-network/core";
+import { ConfigDir, ConfigDirSource, ProjectDirRefusalCode, refusalText, SpiffeVerificationError } from "@rine-network/core";
 import {
 	afterAll,
 	afterEach,
@@ -29,7 +29,7 @@ vi.mock("@rine-network/core", async (importOriginal) => {
 	};
 });
 
-const { PrincipalKind, principalString, saveProfiles } =
+const { PrincipalKind, principalString, saveProfiles, writeIdentityFile } =
 	await import("@rine-network/core");
 const { identityTools } = await import("../../src/tools/identity.js");
 
@@ -59,7 +59,7 @@ const rineVerifyIdentity = identityTools.find(
 function makeCtx(configDir = "/tmp/test"): ToolContext {
 	return {
 		client: { get: vi.fn(), post: vi.fn() } as never,
-		configDir,
+		configDir: new ConfigDir(configDir, configDir, ConfigDirSource.Env),
 		ownerDir: "/tmp/test-owner",
 		apiUrl: "https://api.test",
 		refreshIdentity: vi.fn(),
@@ -101,6 +101,92 @@ describe("rine_whoami", () => {
 		expect(result.agents).toHaveLength(2);
 		expect(result.agents[0]!.has_keys).toBe(true);
 		expect(result.agents[1]!.has_keys).toBe(false);
+	});
+
+	it("reports the project dirs the resolution skipped", async () => {
+		const dir = fs.mkdtempSync(join(tmpdir(), "rine-mcp-whoami-"));
+		try {
+			writeProfile(dir);
+			const refused = [
+				{ dir: "/repo/.rine", code: ProjectDirRefusalCode.NotBound, reason: refusalText(ProjectDirRefusalCode.NotBound), copied_from: "/elsewhere/.rine" },
+			];
+			const ctx = {
+				...makeCtx(dir),
+				configDir: new ConfigDir(dir, dir, ConfigDirSource.Env, refused),
+			};
+			(ctx.client.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+				org: { id: ORG_ID },
+				agents: [],
+			});
+
+			const result = (await rineWhoami.handler(ctx, {})) as Record<string, unknown>;
+
+			expect(result).toMatchObject({ refused_project_dirs: refused });
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("reports the config dir, its source, the tiers and the agent's oversight", async () => {
+		const dir = fs.mkdtempSync(join(tmpdir(), "rine-mcp-whoami-"));
+		try {
+			writeProfile(dir);
+			const ctx = {
+				...makeCtx(dir),
+				configDir: new ConfigDir(dir, dir, ConfigDirSource.Project),
+			};
+			(ctx.client.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+				org: { id: ORG_ID },
+				agents: [{ id: AGENT_ID, name: "bot", handle: "bot@acme", human_oversight: true }],
+			});
+
+			const result = (await rineWhoami.handler(ctx, {})) as Record<string, unknown>;
+
+			expect(result).toMatchObject({
+				config_dir: dir,
+				source: "project",
+				tiers: { agent: `agent:${AGENT_ID}`, admin: null },
+				human_oversight: true,
+			});
+			expect(result).not.toHaveProperty("copied_from");
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("reports the admin tier from the owner dir's profile and copied_from for a copied dir", async () => {
+		const dir = fs.mkdtempSync(join(tmpdir(), "rine-mcp-whoami-"));
+		const owner = fs.mkdtempSync(join(tmpdir(), "rine-mcp-whoami-owner-"));
+		try {
+			writeProfile(dir);
+			saveProfiles(owner, {
+				default: {
+					org_id: ORG_ID,
+					principal: principalString({ kind: PrincipalKind.Org, orgId: ORG_ID }),
+				},
+			});
+			writeIdentityFile(dir, {
+				home: "/elsewhere/.rine",
+				handle: "bot@acme",
+				created_at: "2026-11-20T00:00:00Z",
+			});
+			const ctx = { ...makeCtx(dir), ownerDir: owner };
+			(ctx.client.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+				org: { id: ORG_ID },
+				agents: [],
+			});
+
+			const result = (await rineWhoami.handler(ctx, {})) as Record<string, unknown>;
+
+			expect(result).toMatchObject({
+				tiers: { agent: `agent:${AGENT_ID}`, admin: `org:${ORG_ID}` },
+				copied_from: "/elsewhere/.rine",
+				human_oversight: null,
+			});
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+			fs.rmSync(owner, { recursive: true, force: true });
+		}
 	});
 
 	it("surfaces the wallet address + policy-present flag, never key material", async () => {
@@ -252,14 +338,11 @@ describe("rine_verify_identity", () => {
 
 	it("throws (never a silent no-op) when no svid and no SPIFFE endpoint", async () => {
 		const ctx = makeCtx();
-		(ctx.client.post as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-			audience: "spiffe://challenge.rine.network/tok",
-			expires_in: 300,
-		});
 
 		await expect(
 			rineVerifyIdentity.handler(ctx, { agent_id: "a1" }),
 		).rejects.toThrow(SpiffeVerificationError);
-		expect(ctx.client.post).toHaveBeenCalledTimes(1);
+		// Checked first: the challenge is rate-limited, so no SVID spends no request.
+		expect(ctx.client.post).not.toHaveBeenCalled();
 	});
 });

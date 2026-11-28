@@ -1,3 +1,4 @@
+import { configDirAt } from "@rine-network/core";
 // `rine_send` into an MLS-latched group hands the seal-and-post to rine-core.
 //
 // The escrow ordering (drain before encrypt), the single `escrow_missing`
@@ -48,7 +49,7 @@ function makeCtx(configDir: string): ToolContext {
 		get: vi.fn(async () => ({ items: [group] })),
 		post: vi.fn(async () => ({ id: "msg-1" })),
 	};
-	return { client, configDir, apiUrl: "https://api.test" } as never;
+	return { client, configDir: configDirAt(configDir), apiUrl: "https://api.test" } as never;
 }
 
 function send(ctx: ToolContext): Promise<unknown> {

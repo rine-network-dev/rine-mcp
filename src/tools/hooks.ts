@@ -10,7 +10,15 @@
 // --secret-file/--secret-env). A failed create puts the local secret back the
 // way it was. The secret appears in create output ONLY, never in list.
 
-import { createHook, deleteHookSecret } from "@rine-network/core";
+import {
+	createHook,
+	deleteHook,
+	hookNameError,
+	hookNamePatternError,
+	hookSecretPath,
+	invalidHookNameMessage,
+	listHooks,
+} from "@rine-network/core";
 import {
 	ACTING_AGENT_PARAM,
 	actingAgent,
@@ -20,6 +28,11 @@ import type { ToolDef } from "./types.js";
 
 const SIGNATURE_HEADER = "X-Hub-Signature-256";
 const CONTENT_TYPE = "application/json";
+
+/** Refuse a malformed hook name with the sentence `rine hook` prints, before any agent or server call. */
+function requireHookName(name: string, problem: string | null): void {
+	if (problem) throw new Error(invalidHookNameMessage(name, problem));
+}
 
 const rineHookCreate: ToolDef = {
 	name: "rine_hook_create",
@@ -42,15 +55,21 @@ const rineHookCreate: ToolDef = {
 	},
 	async handler(ctx, p) {
 		const name = p.name ? String(p.name) : "default";
+		requireHookName(name, hookNameError(name));
 		const acting = await actingAgent(ctx, p);
 		const agentId = acting.agentId;
 
 		// No tier: the server resolves it from the org's trust tier.
-		const { created, secret, storedAt } = await createHook(
+		const { created, secret } = await createHook(
 			ctx.client,
-			ctx.configDir,
+			ctx.configDir.path,
 			agentId,
 			name,
+		);
+		// The file is written under the verified dir; the path shown is the dir as
+		// found (a project's `.rine` link), as every other surface prints it.
+		const storedAt = ctx.configDir.show(
+			hookSecretPath(ctx.configDir.path, agentId, name),
 		);
 
 		return withActorNote(
@@ -84,10 +103,7 @@ const rineHookList: ToolDef = {
 	},
 	async handler(ctx, p) {
 		const acting = await actingAgent(ctx, p);
-		return withActorNote(
-			await ctx.client.get(`/agents/${acting.agentId}/funnel/hooks`),
-			acting,
-		);
+		return withActorNote(await listHooks(ctx.client, acting.agentId), acting);
 	},
 };
 
@@ -105,10 +121,10 @@ const rineHookDelete: ToolDef = {
 	},
 	async handler(ctx, p) {
 		const name = String(p.name);
+		requireHookName(name, hookNamePatternError(name));
 		const acting = await actingAgent(ctx, p);
 		const agentId = acting.agentId;
-		await ctx.client.delete(`/agents/${agentId}/funnel/hooks/${name}`);
-		deleteHookSecret(ctx.configDir, agentId, name);
+		await deleteHook(ctx.client, ctx.configDir.path, agentId, name);
 		return withActorNote({ ok: true }, acting);
 	},
 };

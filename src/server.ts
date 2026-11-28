@@ -7,14 +7,24 @@ import {
 	CallToolRequestSchema,
 	ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { ConsentEnvError } from "@rine-network/core";
+import { confirmClassesFor, validateConsentEnv } from "./confirm-classes.js";
 import { createServerContext } from "./context.js";
+import { elicitFor } from "./elicitation.js";
+import {
+	type ExposurePolicy,
+	exposurePolicyFromEnv,
+} from "./exposure-policy.js";
+import { identityBanner } from "./identity-banner.js";
 import { instructionsFor } from "./instructions.js";
 import {
 	NO_TOOLS_NOTE_ENV,
 	TOOLS_ENV,
-	UnknownToolError,
+	ToolSelectionError,
 	selectTools,
 } from "./tool-allowlist.js";
+import { listedTools } from "./tool-annotations.js";
+import { toolErrorMessage } from "./tool-error.js";
 import { tools } from "./tools/index.js";
 
 const require = createRequire(import.meta.url);
@@ -26,19 +36,35 @@ const SERVER_NAME = "rine";
 // client, tool context
 // ---------------------------------------------------------------------------
 
-function exposeTools(): readonly (typeof tools)[number][] {
+function exposeTools(): {
+	tools: readonly (typeof tools)[number][];
+	policy: ExposurePolicy;
+} {
 	try {
-		return selectTools(tools, process.env[TOOLS_ENV]);
+		validateConsentEnv();
+		const policy = exposurePolicyFromEnv();
+		return {
+			tools: selectTools(tools, process.env[TOOLS_ENV], policy),
+			policy,
+		};
 	} catch (err) {
-		if (!(err instanceof UnknownToolError)) throw err;
+		if (
+			!(err instanceof ToolSelectionError || err instanceof ConsentEnvError)
+		) {
+			throw err;
+		}
 		console.error(`Fatal: ${err.message}`);
 		process.exit(1);
 	}
 }
 
-const exposed = exposeTools();
+const { tools: exposed, policy } = exposeTools();
 
-const { ctx: toolCtx, sweepEscrowAtStart } = createServerContext();
+const {
+	ctx: toolCtx,
+	sweepEscrowAtStart,
+	oversight,
+} = createServerContext(policy);
 
 // ---------------------------------------------------------------------------
 // MCP server
@@ -58,12 +84,18 @@ const server = new Server(
 );
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
-	tools: exposed.map((t) => ({
-		name: t.name,
-		description: t.description,
-		inputSchema: t.inputSchema,
-	})),
+	tools: listedTools(
+		exposed,
+		confirmClassesFor(process.env, {
+			oversight: await oversight(),
+			elicitation: toolCtx.elicit !== undefined,
+		}),
+	),
 }));
+
+server.oninitialized = () => {
+	toolCtx.elicit = elicitFor(server);
+};
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
 	const { name, arguments: params } = request.params;
@@ -85,9 +117,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 			content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
 		};
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
 		return {
-			content: [{ type: "text", text: message }],
+			content: [{ type: "text", text: toolErrorMessage(err) }],
 			isError: true,
 		};
 	}
@@ -100,6 +131,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 async function main(): Promise<void> {
 	const transport = new StdioServerTransport();
 	await server.connect(transport);
+	for (const line of identityBanner(toolCtx)) console.error(line);
 	sweepEscrowAtStart();
 	console.error(
 		`${SERVER_NAME} MCP server v${SERVER_VERSION} running on stdio`,

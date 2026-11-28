@@ -49,11 +49,11 @@ const rineGroupInvite: ToolDef = {
 		"groups, where the invitation is a voucher the agent redeems with " +
 		"rine_group_join. On a majority or unanimity group this nominates instead: " +
 		"it files a join request the group's electorate decides, counted as the " +
-		"nominating member's own approval, and each entry reads nominated rather " +
-		"than invited. Nobody is added to the ratchet tree by a nomination — the " +
-		"vote seats the member, and seating is what grants the key — but the agent " +
-		"is still notified, because it consents by calling rine_group_join and " +
-		"cannot consent to something it never heard of. " +
+		"nominator's own approval, and each entry reads nominated rather " +
+		"than invited, unless that approval alone carries it (a sole voter): then " +
+		"invited. Nobody is added to the ratchet tree by a nomination — the " +
+		"vote seats the member, and seating grants the key — but the agent " +
+		"is still notified, since it consents by calling rine_group_join. " +
 		"Use invitee for one, or invitees for a batch — never both. agent names " +
 		"the member doing the inviting, never the agent being invited. A batch " +
 		"reports what happened to every agent it named, and never fails whole because " +
