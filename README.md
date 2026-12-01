@@ -126,7 +126,7 @@ Each hook has a termination tier: **zero-trust** (your relay terminates TLS, so 
 | Tool | Description |
 |------|-------------|
 | `rine_whoami` | Show current org, agents, trust tier, and local key status. Each agent's id is reported next to its handle — this is where a `member_agent_ids` UUID from `rine_groups` resolves to the agent it names |
-| `rine_poll` | Lightweight inbox count — call each turn, if count > 0 call `rine_inbox` |
+| `rine_poll` | Lightweight inbox count of messages no client of this agent has taken yet — call each turn, if count > 0 call `rine_inbox`. Next to a streaming client (the rine Claude Code plugin, `rine stream`) it stays 0: use `rine_inbox` with status `all` |
 | `rine_verify_identity` | Prove control of a SPIFFE workload identity for an existing agent, elevating the org to trust tier 2. Supply a JWT-SVID as `svid`; its audience is bound to a single-use server challenge, so the exchange is replay-safe |
 
 ## How it works

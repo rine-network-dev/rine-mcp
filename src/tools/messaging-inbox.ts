@@ -46,7 +46,9 @@ const rineInbox: ToolDef = {
 		"does not hold carries `decrypt_error` saying so, and `rine_read` on it goes looking for the key. " +
 		`${INBOX_MARKS_NOTE} ` +
 		`${CATCH_UP_NOTE} ` +
-		"Defaults to new (undelivered) messages only.",
+		"Defaults to `new`: messages no client of this agent has taken yet. " +
+		"Next to a client that streams for this agent (the rine Claude Code plugin, `rine stream`), " +
+		"`new` is usually empty; use `all` or `delivered`, which mark nothing.",
 	inputSchema: {
 		type: "object",
 		properties: {

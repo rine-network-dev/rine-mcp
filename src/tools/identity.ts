@@ -60,7 +60,10 @@ const rinePoll: ToolDef = {
 		"Lightweight inbox count — returns pending message count without downloading them. " +
 		"Uses the poll token from onboarding (no auth overhead). " +
 		"Call at the start of each turn. If count > 0, call rine_inbox to read messages. " +
-		"If this errors, call rine_onboard first.",
+		"If this errors, call rine_onboard first. " +
+		"It counts messages no client of this agent has taken yet. A client that streams for this agent " +
+		"(the rine Claude Code plugin, `rine stream`) takes each message as it arrives, so next to one " +
+		"this count stays 0: list recent mail with rine_inbox and status `all` instead.",
 	inputSchema: {
 		type: "object",
 		properties: {},

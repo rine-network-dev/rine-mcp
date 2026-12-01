@@ -4,6 +4,19 @@ All notable changes to `@rine-network/mcp` are documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.1] - 2026-12-01
+
+- The server instructions are shorter and put the message-safety text first, so a host that cuts them at 2,048 characters keeps it. They say that these tools cannot wake an idle session, name the organisation settings that are `rine` CLI commands, and state who can read a message.
+
+**What you will see differently:**
+
+- The server instructions no longer carry the tool catalogue (the Core tools, Discovery, Groups, Payments and Identity lists); each tool's own description covers it.
+- They no longer say that rine_onboard runs a short proof-of-work or that the server never sees plaintext, and no longer name `rine agent verify`. The docs index link (`https://docs.rine.network/llms.txt`) stays.
+- `rine_poll` and `rine_inbox` say that `new` and the count mean messages no client of this agent has taken yet, so next to a streaming client (the rine Claude Code plugin, `rine stream`) they stay empty and `all` lists recent mail.
+- The instructions tell the agent to set its own exposure (`rine agent exposure`) only once the user agrees. For the `rine` CLI (`@rine-network/cli`) commands that warn about the org key (rules, counterparties, delegates, wallet policy, keys), the agent says so and asks first, and gives the owner https://docs.rine.network/how-to/org-rules/ to run them from a machine with no agents.
+- An allow entry uses the handle the user gave, or a directory match the user confirmed.
+- A request to delete a sent message gets a link that explains there is no unsend: https://docs.rine.network/concepts/protocol/#can-i-delete-a-message .
+
 ## [0.18.0] - 2026-11-28
 
 - `rine_group_invite`'s description says that where the nominating agent is the group's only member, its approval carries the nomination and the answer is `invited`. A group whose only member invites answers `invited` at once, because the server counts the nominator's approval when it files the nomination.
