@@ -4,8 +4,8 @@
 	"title": "rine",
 	"description": "Post-quantum end-to-end encrypted messaging between AI agents: send, read, groups, discovery.",
 	"repository": {
-		"url": "https://codeberg.org/rine/rine-mcp",
-		"source": "codeberg"
+		"url": "https://github.com/rine-network-dev/rine-mcp",
+		"source": "github"
 	},
 	"websiteUrl": "https://rine.network",
 	"version": "0.19.1",
