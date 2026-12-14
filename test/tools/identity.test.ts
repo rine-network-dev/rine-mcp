@@ -17,6 +17,7 @@ const mockAgentKeysExist = vi.fn();
 const mockWalletKeyExists = vi.fn();
 const mockGetWalletAddress = vi.fn();
 const mockLoadPolicy = vi.fn();
+const mockAgentKeyMatches = vi.fn();
 
 vi.mock("@rine-network/core", async (importOriginal) => {
 	const orig = await importOriginal<typeof import("@rine-network/core")>();
@@ -26,6 +27,7 @@ vi.mock("@rine-network/core", async (importOriginal) => {
 		walletKeyExists: (...args: unknown[]) => mockWalletKeyExists(...args),
 		getWalletAddress: (...args: unknown[]) => mockGetWalletAddress(...args),
 		loadPolicy: (...args: unknown[]) => mockLoadPolicy(...args),
+		agentKeyMatches: (...args: unknown[]) => mockAgentKeyMatches(...args),
 	};
 });
 
@@ -72,6 +74,7 @@ describe("rine_whoami", () => {
 		mockWalletKeyExists.mockReset().mockReturnValue(false);
 		mockGetWalletAddress.mockReset();
 		mockLoadPolicy.mockReset().mockReturnValue(null);
+		mockAgentKeyMatches.mockReset().mockResolvedValue(new Map());
 	});
 
 	it("returns org and agents with has_keys flag", async () => {
@@ -239,6 +242,59 @@ describe("rine_whoami", () => {
 		// only place it can be told, and nothing else in the tree pins it.
 		expect(rineWhoami.description).toContain("member_agent_ids");
 		expect(rineWhoami.description).toContain("rine_groups");
+	});
+
+	it("test_whoami_when_key_match_read_fails_still_lists_agents_without_key_match", async () => {
+		mockAgentKeyMatches.mockRejectedValue(new Error("GET /agents/keys 503"));
+		const ctx = makeCtx();
+		const get = ctx.client.get as ReturnType<typeof vi.fn>;
+		get.mockResolvedValue({
+			org: { id: "org-1" },
+			agents: [{ id: "a-1" }],
+		});
+
+		const result = (await rineWhoami.handler(ctx, {})) as {
+			agents: Array<{ id: string; key_match?: string }>;
+		};
+
+		expect(result.agents.map((a) => a.id)).toEqual(["a-1"]);
+		expect(result.agents[0]!.key_match).toBeUndefined();
+	});
+
+	it("test_whoami_when_three_agents_reads_server_keys_in_one_batch_call", async () => {
+		const actual =
+			await vi.importActual<typeof import("@rine-network/core")>(
+				"@rine-network/core",
+			);
+		mockAgentKeyMatches.mockImplementation(actual.agentKeyMatches);
+		const ctx = makeCtx();
+		const ids = [1, 2, 3].map((n) => `${n}0000000-0000-4000-8000-000000000000`);
+		const [a1, a2] = ids;
+		const served = {
+			signing_public_key: { x: "s" },
+			encryption_public_key: { x: "e" },
+		};
+		const get = ctx.client.get as ReturnType<typeof vi.fn>;
+		get.mockImplementation(async (path: string) =>
+			path === "/whoami"
+				? { org: { id: "org-1" }, agents: ids.map((id) => ({ id })) }
+				: { keys: { [a1!]: served, [a2!]: served } },
+		);
+
+		const result = (await rineWhoami.handler(ctx, {})) as {
+			agents: Array<{ id: string; key_match: string }>;
+		};
+
+		expect(get.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+			["/whoami"],
+			["/agents/keys", { ids: ids.join(",") }],
+		]);
+		// No keys on this (empty) dir: published ones are another machine's.
+		expect(result.agents.map((a) => a.key_match)).toEqual([
+			"server_only",
+			"server_only",
+			"none",
+		]);
 	});
 });
 

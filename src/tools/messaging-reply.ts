@@ -13,6 +13,7 @@ import {
 	isControlFrameType,
 	sealForAgent,
 } from "@rine-network/core";
+import { ATTACHMENTS_PARAM, prepareAttachments } from "./messaging-attach.js";
 import { sentResult } from "./messaging-hidden.js";
 import { actingHeaders } from "./tool-actors.js";
 import type { ToolDef } from "./types.js";
@@ -76,6 +77,7 @@ const rineReply: ToolDef = {
 				description:
 					"Override message type (defaults to original message's type)",
 			},
+			attachments: ATTACHMENTS_PARAM,
 		},
 		required: ["message_id", "payload"],
 	},
@@ -125,18 +127,24 @@ const rineReply: ToolDef = {
 			);
 		}
 
+		const type = String(p.type ?? original.type);
+		const attached = await prepareAttachments(ctx, agentId, p, {
+			to: { id: recipientId },
+			type,
+		});
 		const result = await sealForAgent(
 			ctx.client,
 			ctx.configDir.path,
 			{ senderAgentId: agentId, recipientAgentId: recipientId },
-			p.payload,
+			attached.payload,
 		);
 
 		return sentResult(
 			await ctx.client.post(
 				`/messages/${messageId}/reply`,
 				{
-					type: p.type ?? original.type,
+					type,
+					...attached.fields,
 					...result,
 				},
 				{ [ACTING_AGENT_HEADER]: agentId },

@@ -23,7 +23,9 @@ import {
 	renderReadResult,
 	withContentNotice,
 } from "./messaging-hidden.js";
+import { ATTACHMENTS_NOTE } from "./messaging-attachments.js";
 import { markAccountedRows } from "./messaging-inbox-mark.js";
+import { withReplacesResolved } from "./messaging-replaces.js";
 import {
 	CATCH_UP_NOTE,
 	type OpenedRow,
@@ -45,6 +47,7 @@ const rineInbox: ToolDef = {
 		"A message that stays sealed carries neither; one sealed under a sender key this agent " +
 		"does not hold carries `decrypt_error` saying so, and `rine_read` on it goes looking for the key. " +
 		`${INBOX_MARKS_NOTE} ` +
+		`${ATTACHMENTS_NOTE} ` +
 		`${CATCH_UP_NOTE} ` +
 		"Defaults to `new`: messages no client of this agent has taken yet. " +
 		"Next to a client that streams for this agent (the rine Claude Code plugin, `rine stream`), " +
@@ -134,6 +137,7 @@ const rineRead: ToolDef = {
 	description:
 		"Read and decrypt a single message by ID. " +
 		"Returns the full message with `decrypted` payload and `verified` signature status. " +
+		`${ATTACHMENTS_NOTE} ` +
 		`${CATCH_UP_NOTE} ` +
 		INBOX_MARKS_NOTE,
 	inputSchema: {
@@ -160,7 +164,11 @@ const rineRead: ToolDef = {
 			withPeekHeader({ [ACTING_AGENT_HEADER]: agentId }, true),
 		)) as MessageRead;
 
-		const opened = await openMessage(ctx, agentId, msg);
+		const opened = await withReplacesResolved(
+			ctx,
+			agentId,
+			await openMessage(ctx, agentId, msg),
+		);
 		const failure = await ackAfterRead(ctx.client, agentId, [msg.id], {
 			settled: isSettledRow(opened, rowOpened(opened)),
 		});

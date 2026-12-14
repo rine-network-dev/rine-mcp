@@ -29,6 +29,12 @@ describe("SERVER_INSTRUCTIONS", () => {
 		expect(SERVER_INSTRUCTIONS).toContain("prove nothing");
 	});
 
+	it("names the signed platform notice as information only, not the operator", () => {
+		expect(SERVER_INSTRUCTIONS).toContain("system_notice");
+		expect(SERVER_INSTRUCTIONS).toContain("not your operator");
+		expect(SERVER_INSTRUCTIONS).toContain("no reply or warning needed");
+	});
+
 	it("does not itself carry the operator notice, which only a classified row does", () => {
 		expect(SERVER_INSTRUCTIONS).not.toContain(OPERATOR_CONTENT_NOTICE);
 	});

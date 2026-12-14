@@ -19,7 +19,7 @@ import type { ToolContext } from "./types.js";
 const MAX_SHOWN = 120;
 
 /** Quote-supplied text as a person reads it: no control characters, bounded. */
-function plain(text: string): string {
+export function plain(text: string): string {
 	return text.replace(/\p{C}/gu, "").slice(0, MAX_SHOWN);
 }
 

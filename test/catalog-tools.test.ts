@@ -19,4 +19,15 @@ describe("MCP tools against the operation catalog", () => {
 			.filter((name) => !names.has(name));
 		expect(missing).toEqual([]);
 	});
+
+	it("test_covered_by_names_when_read_are_registered_tools", () => {
+		const names = new Set(tools.map((tool) => tool.name));
+		const covering = listOperations().flatMap((op) =>
+			op.mcpGap !== undefined && "coveredBy" in op.mcpGap
+				? op.mcpGap.coveredBy
+				: [],
+		);
+		expect(covering.length).toBeGreaterThan(0);
+		expect(covering.filter((name) => !names.has(name))).toEqual([]);
+	});
 });

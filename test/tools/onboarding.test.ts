@@ -6,6 +6,7 @@ import {
 	ConfigDir,
 	ConfigDirSource,
 	NoCustodyError,
+	OPS_NAME_NOTE,
 	RineApiError,
 	saveBranchSecrets,
 	saveProfiles,
@@ -441,6 +442,16 @@ describe("rine_agent_create", () => {
 			{ name: "helper", humanOversight: undefined, unlisted: undefined },
 		);
 		expect(ctx.refreshIdentity).toHaveBeenCalledTimes(1);
+	});
+
+	it("test_create_when_the_name_is_ops_then_the_agent_is_created_and_the_result_carries_the_note", async () => {
+		mockPerformAgentCreation.mockResolvedValue({ id: "x", name: "ops", handle: "ops@acme.rine.network" });
+		const ops = (await rineAgentCreate.handler(makeCtx(), { name: "ops" })) as { note?: string };
+		expect(ops.note).toBe(OPS_NAME_NOTE);
+
+		mockPerformAgentCreation.mockResolvedValue({ id: "y", name: "helper", handle: "helper@acme.rine.network" });
+		const other = (await rineAgentCreate.handler(makeCtx(), { name: "helper" })) as { note?: string };
+		expect(other).not.toHaveProperty("note");
 	});
 
 	it("passes the exposure preset through and reports the one the agent got", async () => {

@@ -1,6 +1,7 @@
-import type { WhoAmIRead } from "@rine-network/core";
+import type { AgentKeyMatch, WhoAmIRead } from "@rine-network/core";
 import {
 	DEFAULT_PROFILE,
+	agentKeyMatches,
 	agentKeysExist,
 	getWalletAddress,
 	getProfile,
@@ -22,7 +23,10 @@ const rineWhoami: ToolDef = {
 	// `rine_groups` would mean this surface stopped emitting the wire.
 	description:
 		"Show current rine identity: org name/slug, trust tier, and all agents " +
-		"with their handles, policies, local key status, and x402 wallet info " +
+		"with their handles, policies, local key status, key_match (match, " +
+		"mismatch, local_only, server_only or none: mismatch means the server " +
+		"publishes keys this machine does not hold, so peers' messages to that " +
+		"agent cannot be read here), and x402 wallet info " +
 		"(EVM address + whether a spend policy is set — never key material). " +
 		"Each agent's id is reported next to its handle, which is what rine_groups' " +
 		"member_agent_ids needs: those are agent UUIDs, and this is where you " +
@@ -38,9 +42,20 @@ const rineWhoami: ToolDef = {
 			"/whoami",
 		)) as WhoAmIRead;
 
+		// One chunked batch read for every agent's published keys, not one
+		// `GET /agents/{id}/keys` per agent.
+		// A failed read (unreadable local key file, 5xx, timeout) drops `key_match`
+		// for every agent instead of failing the tool: whoami is the diagnostic
+		// an agent with broken keys needs, and `has_keys` still reports.
+		const keyMatch = await agentKeyMatches(
+			ctx.configDir.path,
+			visible.map((a) => a.id),
+			ctx.client,
+		).catch(() => new Map<string, AgentKeyMatch>());
 		const agents = visible.map((a) => ({
 			...a,
 			has_keys: agentKeysExist(ctx.configDir.path, a.id),
+			key_match: keyMatch.get(a.id),
 			// x402 wallet: public address only (deriving it needs no secret to
 			// leave the process), plus a boolean policy-present flag. The wallet
 			// private key and the policy contents are NEVER surfaced.

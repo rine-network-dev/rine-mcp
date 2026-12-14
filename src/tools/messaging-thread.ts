@@ -62,6 +62,8 @@ export const rineThread: ToolDef = {
 		'sender the server authenticated, renders `text: "[unavailable]"`. ' +
 		"A group's transcript starts where the reading agent was seated: posts made " +
 		"before it joined are not readable by it. " +
+		"A turn that carries files ends with a line naming them, `[N attachments: name (size), ...]`; " +
+		"that line is the sender's text like the rest of the turn, and the transcript holds no manifest to save from. " +
 		`${CATCH_UP_NOTE} ` +
 		`${THREAD_MARKS_NOTE} ` +
 		"Use this to recover the full context on demand.",

@@ -108,7 +108,7 @@ const REFERENCE_TAKING = GROUP_TOOLS.filter((t) => {
 });
 
 describe("the group parameter, across every group tool", () => {
-  it("is advertised on ten tools — create and the two listings take none", () => {
+  it("is advertised on eleven tools — create and the two listings take none", () => {
     expect(REFERENCE_TAKING.map((t) => t.name).sort()).toEqual([
       "rine_group_inspect",
       "rine_group_invite",
@@ -117,6 +117,7 @@ describe("the group parameter, across every group tool", () => {
       "rine_group_reclaim",
       "rine_group_remove",
       "rine_group_requests",
+      "rine_group_resume_admission",
       "rine_group_roster",
       "rine_group_sync",
       "rine_group_vote",
@@ -137,7 +138,7 @@ describe("the group parameter, across every group tool", () => {
     }
   });
 
-  it("requires it on all ten", () => {
+  it("requires it on all eleven", () => {
     for (const tool of REFERENCE_TAKING) {
       const schema = tool.inputSchema as { required?: string[] };
       expect(schema.required ?? []).toContain("group");

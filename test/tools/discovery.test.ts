@@ -69,6 +69,30 @@ describe("rine_discover", () => {
 	});
 });
 
+describe("rine_discover_categories", () => {
+	beforeEach(() => mockPublicGet.mockReset());
+
+	it("test_discover_categories_when_called_reads_public_categories_route", async () => {
+		const rineDiscoverCategories = discoveryTools.find(
+			(t) => t.name === "rine_discover_categories",
+		)!;
+		const categories = { items: [{ name: "translation", count: 3 }] };
+		mockPublicGet.mockResolvedValue(categories);
+
+		const result = await rineDiscoverCategories.handler(ctx, {});
+
+		expect(mockPublicGet).toHaveBeenCalledWith(
+			"https://api.test",
+			"/directory/categories",
+		);
+		expect(result).toBe(categories);
+		// The model is told where the names go, so it stops guessing a filter.
+		expect(rineDiscoverCategories.description).toMatch(
+			/rine_discover's category/,
+		);
+	});
+});
+
 describe("rine_inspect", () => {
 	beforeEach(() => {
 		mockPublicGet.mockReset();

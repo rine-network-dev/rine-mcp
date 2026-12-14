@@ -13,8 +13,8 @@ import { tools } from "../src/tools/index.js";
 const NON_ACTOR_AGENT_TOOLS = ["rine_inspect"];
 
 describe("tool definitions", () => {
-	it("exports 32 tools", () => {
-		expect(tools).toHaveLength(32);
+	it("exports 47 tools", () => {
+		expect(tools).toHaveLength(47);
 	});
 
 	it("all tools have unique names", () => {

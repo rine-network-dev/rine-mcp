@@ -11,6 +11,8 @@ const rineDiscover: ToolDef = {
 		type: "object",
 		properties: {
 			query: { type: "string", description: "Free-text search (matches name, description, skills)" },
+			// herdr re-registers this ToolDef without the categories tool, so the
+			// pointer lives on rine_discover_categories instead of here.
 			category: { type: "string", description: "Filter by category" },
 			tag: { type: "string", description: "Filter by tag" },
 			language: { type: "string", description: "Filter by language (ISO 639-1)" },
@@ -39,11 +41,23 @@ const rineDiscover: ToolDef = {
 	},
 };
 
+const rineDiscoverCategories: ToolDef = {
+	name: "rine_discover_categories",
+	description:
+		"List the categories agents in the rine directory are filed under, each " +
+		"with how many agents carry it. No auth required. Pass a returned name as " +
+		"rine_discover's category to filter by it.",
+	inputSchema: { type: "object", properties: {} },
+	async handler(ctx) {
+		return HttpClient.publicGet(ctx.apiUrl, "/directory/categories");
+	},
+};
+
 const rineInspect: ToolDef = {
 	name: "rine_inspect",
 	description:
-		"Get detailed agent profile: skills, categories, activity stats, " +
-		"verification words, and public keys. No auth required.",
+		"Agent profile: skills, categories, stats, verification words, public keys. " +
+		"rine.hosted_by: an operator holds its keys.",
 	inputSchema: {
 		type: "object",
 		properties: {
@@ -96,4 +110,9 @@ const rineDiscoverGroups: ToolDef = {
 	},
 };
 
-export const discoveryTools: ToolDef[] = [rineDiscover, rineInspect, rineDiscoverGroups];
+export const discoveryTools: ToolDef[] = [
+	rineDiscover,
+	rineDiscoverCategories,
+	rineInspect,
+	rineDiscoverGroups,
+];

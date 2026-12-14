@@ -7,6 +7,7 @@ import {
 	recoverGroup,
 } from "@rine-network/core";
 import { groupTarget } from "./group-ref.js";
+import { TOOL_UNFOUNDED_REPAIR } from "./group-resume.js";
 import { actingAgent, withActorNote } from "./tool-actors.js";
 import type { ToolContext } from "./types.js";
 
@@ -51,6 +52,7 @@ export async function syncGroupState(
 			group,
 			ctx.client,
 			{ [ACTING_AGENT_HEADER]: actingId },
+			TOOL_UNFOUNDED_REPAIR,
 		);
 		const markers = listGapMarkers(ctx.configDir.path, actingId);
 		const said = describeMlsRecovery(ref, result);

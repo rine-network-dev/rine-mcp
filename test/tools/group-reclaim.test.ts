@@ -90,8 +90,8 @@ describe("rine_group_reclaim", () => {
   });
 
   // The bare pass declines with `identity_unseated` whenever a member
-  // holds no leaf, and this surface has no resume verb to offer as the remedy —
-  // so it would decline here permanently. Routing through resume also means the
+  // holds no leaf, so a bare pass would need a resume first. Routing through
+  // resume does both in one call, and also means the
   // live-invitee half of the entitled set comes from
   // `GET /groups/{id}/requests?outstanding=live`, which is what
   // `fetchGroupTree` reads and nothing else does; that read is pinned on the

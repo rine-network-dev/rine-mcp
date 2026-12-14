@@ -40,16 +40,16 @@ const rineFulfill: ToolDef = {
 	name: "rine_fulfill",
 	description:
 		"Settle a received x402 payment (rine.v1.x402_payment) and reply with an " +
-		"x402 receipt in-thread. Binds the payment to the ONE quote it answers: the " +
+		"x402 receipt in-thread. Binds the payment to the one quote it answers: the " +
 		"payer stamps that quote's message-id into the signed payload, and the payee " +
-		"loads THAT quote (proven payee-issued in this conversation) and reconciles " +
+		"loads that quote (proven payee-issued in this conversation) and reconciles " +
 		"against its terms (never the payer's echoed `accepted`), then verifies and " +
 		"settles via the configured facilitator (plain external HTTP, never a rine " +
 		"endpoint) and threads the rine.v1.x402_receipt in the same conversation. " +
-		"FAIL-CLOSED: a payment with no quote reference (older payer / out-of-band), " +
+		"Fails closed: a payment with no quote reference (older payer / out-of-band), " +
 		"a reference that is not a payee-issued quote in this conversation, or terms " +
 		"that do not match the quote (wrong payTo/asset/network/scheme or " +
-		"underpayment) make the payee REFUSE to settle. Supply explicit expected " +
+		"underpayment) make the payee refuse to settle. Supply explicit expected " +
 		"terms (pay_to + expect_amount + expect_asset + expect_network, scheme=exact) " +
 		"to authorise an out-of-band quote; the explicit expectation is authoritative " +
 		"and needs no reference. On success the result surfaces `matched_quote` (the " +
@@ -65,7 +65,7 @@ const rineFulfill: ToolDef = {
 		"`facilitator-error` (no receipt), `sender-unverifiable` (the sender's " +
 		"signing key could not be read, so the payment could not be checked; " +
 		"nothing is settled and no receipt is sent, so retry later), `no-keys`, or " +
-		"`not-payment`. It does NOT sign anything and returns no key material.",
+		"`not-payment`. It does not sign anything and returns no key material.",
 	inputSchema: FULFILL_INPUT_SCHEMA,
 	async handler(ctx: ToolContext, p) {
 		const messageId = String(p.message_id);

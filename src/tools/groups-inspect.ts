@@ -38,6 +38,7 @@ import {
 	resolveGroupRef,
 } from "@rine-network/core";
 import { GROUP_REF_PARAM, groupRefArgument } from "./group-ref.js";
+import { TOOL_UNFOUNDED_REPAIR } from "./group-resume.js";
 import { ACTING_AGENT_PARAM, actingHeaders } from "./tool-actors.js";
 import type { ToolDef } from "./types.js";
 
@@ -71,7 +72,7 @@ const rineGroupInspect: ToolDef = {
 		const posting = postingLine(group);
 		return {
 			...group,
-			encryption: groupEncryption(group),
+			encryption: groupEncryption(group, TOOL_UNFOUNDED_REPAIR),
 			...(posting === null ? {} : { posting }),
 		};
 	},

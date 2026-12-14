@@ -1,4 +1,3 @@
-import type { GroupRead, RecipientTarget } from "@rine-network/core";
 import {
 	ACTING_AGENT_HEADER,
 	MlsInitInFlightError,
@@ -12,6 +11,8 @@ import {
 	sealAndPostMlsGroupMessage,
 	sealForAgent,
 } from "@rine-network/core";
+import { groupRowOf } from "./group-row.js";
+import { ATTACHMENTS_PARAM, prepareAttachments } from "./messaging-attach.js";
 import { sentResult } from "./messaging-hidden.js";
 import { withGroupRecipientNote, withUnreadableNote } from "./messaging-recipient-note.js";
 import {
@@ -21,26 +22,6 @@ import {
 	withActorNote,
 } from "./tool-actors.js";
 import type { ToolDef } from "./types.js";
-
-/**
- * The group row a group recipient resolved to.
- *
- * `RecipientTarget.row` is optional because ONE record describes both
- * namespaces — an agent answer has no row — and the record's fields are pinned
- * field-for-field against the Python twin (`RECIPIENT_RECORDS`,
- * `tests/test_client-server-contract_group0.py`), so the guarantee
- * `resolveRecipient` actually holds — a group answer always carries the row the
- * ladder read — cannot be written as a discriminated union without moving that
- * record on both stacks. Read through this rather than asserted with `!`: a
- * rung that ever stopped supplying the row would otherwise reach the crypto
- * layer as `undefined` and seal a message for nothing.
- */
-function groupRowOf(target: RecipientTarget): GroupRead {
-	if (target.row) return target.row;
-	throw new Error(
-		`Group recipient '${target.spelling}' resolved without its group row — the recipient ladder must answer a group with the row it read.`,
-	);
-}
 
 const rineSend: ToolDef = {
 	name: "rine_send",
@@ -70,6 +51,7 @@ const rineSend: ToolDef = {
 					"Message type namespace (default: rine.v1.dm). " +
 					"Common: rine.v1.task_request, rine.v1.task_response",
 			},
+			attachments: ATTACHMENTS_PARAM,
 			agent: ACTING_AGENT_PARAM,
 			idempotency_key: {
 				type: "string",
@@ -119,6 +101,12 @@ const rineSend: ToolDef = {
 		if (p.idempotency_key) {
 			headers["Idempotency-Key"] = String(p.idempotency_key);
 		}
+		// Run after a branch's refusals, so a send that is refused uploads nothing.
+		const attach = () =>
+			prepareAttachments(ctx, agentId, p, {
+				to: { id: target.id, handle: target.handle },
+				type: String(p.type ?? "rine.v1.dm"),
+			});
 
 		if (target.kind === "group") {
 			// The row the ladder already read: the server's account of the group's
@@ -141,12 +129,14 @@ const rineSend: ToolDef = {
 			assertNoMlsDowngrade(ctx.configDir.path, agentId, group.id, mlsOnly);
 			assertGroupPostable(group);
 
+			const attached = await attach();
 			const post = (fields: object) =>
 				ctx.client.post(
 					"/messages",
 					{
 						to_handle: groupHandle,
 						type: p.type ?? "rine.v1.dm",
+						...attached.fields,
 						...fields,
 					},
 					headers,
@@ -159,7 +149,7 @@ const rineSend: ToolDef = {
 				posted = await sealAndPostMlsGroupMessage(
 					{ configDir: ctx.configDir.path, agentId, client: ctx.client },
 					group.id,
-					p.payload,
+					attached.payload,
 					post,
 				);
 			} else {
@@ -175,7 +165,7 @@ const rineSend: ToolDef = {
 					agentId,
 					groupId,
 					state,
-					p.payload,
+					attached.payload,
 				);
 				posted = await post(result);
 			}
@@ -188,16 +178,22 @@ const rineSend: ToolDef = {
 		}
 
 		const recipientId = target.id;
+		const attached = await attach();
 		const result = await sealForAgent(
 			ctx.client,
 			ctx.configDir.path,
 			{ senderAgentId: agentId, recipientAgentId: recipientId },
-			p.payload,
+			attached.payload,
 		);
 
 		const sent = await ctx.client.post(
 			"/messages",
-			{ to_agent_id: recipientId, type: p.type ?? "rine.v1.dm", ...result },
+			{
+				to_agent_id: recipientId,
+				type: p.type ?? "rine.v1.dm",
+				...attached.fields,
+				...result,
+			},
 			headers,
 		);
 		return withActorNote(sentResult(sent), acting);

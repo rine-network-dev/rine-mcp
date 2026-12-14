@@ -17,13 +17,27 @@ import { tools } from "../src/tools/index.js";
 
 const NOT_REQUIRED = { oversight: OversightState.NotRequired };
 
-const marked = (confirm: ReadonlySet<ConfirmClass>) =>
-	listedTools(tools, confirm)
+/** Carries the marker whatever the consent env says (`ToolDef.alwaysConfirm`). */
+const ALWAYS_MARKED = "rine_fleet_connect";
+
+const markedIn = (
+	listed: typeof tools,
+	confirm: ReadonlySet<ConfirmClass>,
+) =>
+	listedTools(listed, confirm)
 		.filter((tool) => tool._meta?.[REQUIRES_USER_INTERACTION_META] === true)
 		.map((tool) => tool.name);
 
+const markedAll = (confirm: ReadonlySet<ConfirmClass>) =>
+	markedIn(tools, confirm);
+
+/** The tools the consent env marked, over the tools it alone decides for. */
+const classTools = tools.filter((tool) => tool.alwaysConfirm !== true);
+const marked = (confirm: ReadonlySet<ConfirmClass>) =>
+	markedIn(classTools, confirm);
+
 const withRisk = (...risks: Risk[]) =>
-	tools
+	classTools
 		.filter((tool) => risks.includes(operationByMcp(tool.name)?.risk as Risk))
 		.map((tool) => tool.name);
 
@@ -40,12 +54,16 @@ describe("annotationsFor", () => {
 });
 
 describe("ListTools by default", () => {
-	it("test_listedTools_when_nothing_is_set_then_no_tool_carries_the_marker", () => {
+	it("test_listedTools_when_nothing_is_set_then_only_the_sign_in_link_tool_carries_the_marker", () => {
 		const confirm = confirmClassesFor({}, NOT_REQUIRED);
 
-		for (const tool of listedTools(tools, confirm)) {
-			expect(tool).not.toHaveProperty("_meta");
-		}
+		expect(markedAll(confirm)).toEqual([ALWAYS_MARKED]);
+	});
+
+	it("test_listedTools_when_a_class_that_misses_it_is_named_then_the_sign_in_link_tool_still_carries_the_marker", () => {
+		const confirm = confirmClassesFor({ RINE_MCP_CONFIRM: "money" }, NOT_REQUIRED);
+
+		expect(markedAll(confirm)).toContain(ALWAYS_MARKED);
 	});
 
 	it.each([
@@ -87,7 +105,7 @@ describe("RINE_MCP_CONFIRM", () => {
 			NOT_REQUIRED,
 		);
 
-		const expected = tools
+		const expected = classTools
 			.filter((tool) => operationByMcp(tool.name)?.tier !== OpTier.Agent)
 			.map((tool) => tool.name);
 		expect(marked(confirm)).toEqual(expected);
@@ -109,7 +127,7 @@ describe("RINE_MCP_CONFIRM", () => {
 			NOT_REQUIRED,
 		);
 
-		expect(marked(confirm)).toEqual(tools.map((tool) => tool.name));
+		expect(marked(confirm)).toEqual(classTools.map((tool) => tool.name));
 	});
 
 	it("test_confirmClassesFor_when_a_token_is_unknown_then_it_throws_naming_it", () => {

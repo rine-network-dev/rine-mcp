@@ -30,10 +30,13 @@ import {
 	type ThreadCatchUp,
 	type VerificationStatus,
 } from "@rine-network/core";
+import { type AttachmentFields, splitAttachments } from "./messaging-attachments.js";
 
 /** A message row the tools got a verdict on: that verdict, plus the body when trusted. */
 export type DecryptedRow = MessageRead &
 	Partial<A2aCleartextMark> &
+	// The payload's attachment manifest, kept out of `decrypted` (it holds blob keys).
+	Partial<Pick<AttachmentFields, "untrusted_attachments" | "attachments_malformed">> &
 	// What opening this row did to a closed group's local MLS state, as the
 	// listing that holds it folds and reports it (`splitThreadCatchUp`).
 	CatchUpCarrier & {
@@ -111,7 +114,7 @@ export function decryptedRow(
 	}
 	return {
 		...msg,
-		decrypted: JSON.parse(result.plaintext),
+		...splitAttachments(JSON.parse(result.plaintext), msg),
 		verified: result.verified,
 		verification_status: result.verificationStatus,
 		...reportedCatchUp(result),

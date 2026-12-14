@@ -118,18 +118,19 @@ describe("the MCP group admin tool inventory", () => {
     ]);
   });
 
-  it("registers the two verbs that repair the ratchet tree", () => {
+  it("registers the three verbs that repair the ratchet tree", () => {
     expect(groupRecoveryTools.map((t) => t.name)).toEqual([
       "rine_group_sync",
+      "rine_group_resume_admission",
       "rine_group_reclaim",
     ]);
   });
 
   // The shipped-surface gate reads the modules `index.ts` imports, not
   // their transitive imports. A registry reached only through `groups.ts` would
-  // leave every doc naming these six claiming a tool the host does not expose —
+  // leave every doc naming these seven claiming a tool the host does not expose —
   // and nothing else would notice.
-  it("exposes all six from the server's own tool list", () => {
+  it("exposes all seven from the server's own tool list", () => {
     const names = tools.map((t) => t.name);
     for (const verb of [...groupAdminTools, ...groupRecoveryTools]) {
       expect(names).toContain(verb.name);
@@ -152,6 +153,8 @@ describe("the MCP group admin tool inventory", () => {
       "rine_group_leave",
       "rine_group_remove",
       "rine_group_sync",
+      "rine_group_resume_admission",
+      "rine_group_reclaim",
     ]);
     for (const verb of [...groupAdminTools, ...groupRecoveryTools]) {
       for (const named of verb.description.match(/rine_[a-z_]+/g) ?? []) {
@@ -774,6 +777,7 @@ describe("rine_group_sync", () => {
       { id: "11111111-1111-1111-1111-111111111111", mls_group_id: "latch" },
       ctx.client,
       { "X-Rine-Agent": "actor-1" },
+      "tool-group-resume-admission",
     );
     expect(result.regime).toBe("mls");
     expect(result.rung).toBe("replay");

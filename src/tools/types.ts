@@ -52,4 +52,9 @@ export interface ToolDef {
 	description: string;
 	inputSchema: Record<string, unknown>;
 	handler: ToolHandler;
+	/**
+	 * The tool carries the forced-prompt marker in ListTools whatever `RINE_MCP_CONFIRM` and
+	 * `RINE_ENFORCE_OVERSIGHT` say: its result is a credential only the human may receive.
+	 */
+	alwaysConfirm?: true;
 }

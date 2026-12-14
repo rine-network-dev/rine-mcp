@@ -61,7 +61,7 @@ const rineGroupInvite: ToolDef = {
 		"every earlier invitee that never got a leaf, so it is how a group whose " +
 		"founding stopped partway is finished — which is why it can report more " +
 		"leaves than agents you named. On a majority or unanimity group it does " +
-		"not, and rine_group_reclaim is what finishes a founding there.",
+		"not, and rine_group_resume_admission finishes a founding there.",
 	inputSchema: {
 		type: "object",
 		properties: {

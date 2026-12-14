@@ -29,14 +29,14 @@ function notAnMlsGroupReclaim(groupRef: string): string {
  * A group whose MLS state was never founded has no leaves at all.
  *
  * Distinct from the sender-key refusal above and from a failure: this group will
- * have a ratchet tree, and the verb that builds it is an invitation, which
- * founds and seats in the same call.
+ * have a ratchet tree, and the verb that builds it is
+ * `rine_group_resume_admission`, which founds and seats in the same call.
  */
 function notFoundedYet(groupRef: string): string {
 	return (
 		`Group ${groupRef} has no ratchet tree yet — its MLS state has never been` +
 		" founded, so there is no leaf for anyone to hold and nothing to reclaim." +
-		" Inviting a member founds the tree."
+		" rine_group_resume_admission founds the tree."
 	);
 }
 
@@ -48,10 +48,10 @@ function notFoundedYet(groupRef: string): string {
  * (`mls-ops-admit.ts:resumeMlsGroupAdmission` → `mls-orphans.ts:reclaimOrphanLeaves`),
  * which is exactly what `rine group resume-admission --reclaim` runs. The
  * reclamation pass alone would be the smaller call and is the wrong one: it
- * declines with `identity_unseated` whenever a member holds no leaf, and this
- * surface has no resume verb to offer as the remedy — so a bare pass could
- * decline here permanently with nothing to do about it. Resuming seats first
- * and reclaims afterwards, so the two surfaces cannot drift apart.
+ * declines with `identity_unseated` whenever a member holds no leaf, so a
+ * bare pass would hand the caller a second call to make before it could
+ * reclaim anything. Resuming seats first and reclaims afterwards, so the two
+ * surfaces cannot drift apart.
  *
  * The entitled set the pass subtracts is read from the server by
  * `mls-admission-tree.ts:fetchGroupTree`, whose live-invitation half comes from

@@ -12,7 +12,7 @@ const names = (list: readonly { name: string }[]) => list.map((t) => t.name);
 describe("selectTools", () => {
 	it("test_selectTools_when_unset_then_every_tool", () => {
 		expect(selectTools(tools, undefined)).toBe(tools);
-		expect(selectTools(tools, undefined)).toHaveLength(32);
+		expect(selectTools(tools, undefined)).toHaveLength(47);
 	});
 
 	it("test_selectTools_when_empty_then_no_tool", () => {

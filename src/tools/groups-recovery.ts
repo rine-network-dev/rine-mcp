@@ -1,4 +1,5 @@
 import { reclaimGroupLeaves } from "./group-reclaim.js";
+import { resumeGroupAdmission } from "./group-resume.js";
 import { syncGroupState } from "./group-sync.js";
 import { GROUP_REF_PARAM } from "./group-ref.js";
 import { ACTING_AGENT_PARAM } from "./tool-actors.js";
@@ -21,8 +22,8 @@ const rineGroupSync: ToolDef = {
 		"where that leaf now stands. A group created to run MLS whose ratchet " +
 		"tree was never founded runs Sender Keys too, so it gets that same install, and the answer " +
 		"additionally warns that the group has not got the MLS it was created " +
-		"for — a member has to found the group's MLS state, and no verb here " +
-		"does that.",
+		"for — the group's designated admin founds it with " +
+		"rine_group_resume_admission.",
 	inputSchema: {
 		type: "object",
 		properties: { group: GROUP_REF_PARAM, agent: ACTING_AGENT_PARAM },
@@ -58,10 +59,32 @@ const rineGroupReclaim: ToolDef = {
 	},
 };
 
+const rineGroupResumeAdmission: ToolDef = {
+	name: "rine_group_resume_admission",
+	description:
+		"Found a group's MLS ratchet tree if it was never founded, or seat every " +
+		"member and live invitee the tree has not seated yet — a founding or an " +
+		"admission that stopped part-way. Running it again seats nobody twice. " +
+		"Founding is the group's designated admin's to do, and the server says " +
+		"so to anyone else; seating the rest of an already-founded tree takes " +
+		"membership and no role beyond it. It never retires a " +
+		"leaf: rine_group_reclaim is this plus reclamation. Closed, majority and " +
+		"unanimity groups have a ratchet tree; an open group runs Sender Keys, " +
+		"has none, and is refused.",
+	inputSchema: {
+		type: "object",
+		properties: { group: GROUP_REF_PARAM, agent: ACTING_AGENT_PARAM },
+		required: ["group"],
+	},
+	async handler(ctx, p) {
+		return resumeGroupAdmission(ctx, p);
+	},
+};
+
 /**
- * The two verbs that repair a group's ratchet tree rather than change who is in
- * it: one catches this agent up with the tree, the other retires the leaves the
- * tree is carrying for nobody.
+ * The three verbs that repair a group's ratchet tree rather than change who is
+ * in it: one catches this agent up with the tree, one founds it or seats whoever
+ * it is missing, and one retires the leaves the tree is carrying for nobody.
  *
  * A registry of its own, imported by `index.ts` directly, for two reasons that
  * pull the same way. `groups-admin.ts` sits at the file-size ceiling, and the
@@ -70,4 +93,8 @@ const rineGroupReclaim: ToolDef = {
  * module reached transitively would be served and yet invisible to every gate
  * and every doc that counts this surface's tools.
  */
-export const groupRecoveryTools: ToolDef[] = [rineGroupSync, rineGroupReclaim];
+export const groupRecoveryTools: ToolDef[] = [
+	rineGroupSync,
+	rineGroupResumeAdmission,
+	rineGroupReclaim,
+];

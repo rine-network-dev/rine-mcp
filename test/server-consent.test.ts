@@ -47,13 +47,13 @@ describe.skipIf(!existsSync(SERVER_JS))(
 			tools: { name: string; _meta?: Record<string, unknown> }[],
 		) => tools.filter((t) => t._meta?.[MARKER] === true).map((t) => t.name);
 
-		it("test_server_when_nothing_is_set_then_every_tool_is_listed_with_hints_and_none_is_marked", async () => {
+		it("test_server_when_nothing_is_set_then_every_tool_is_listed_with_hints_and_only_the_sign_in_link_tool_is_marked", async () => {
 			const tools = await listTools();
 
 			expect(tools.map((t) => t.name)).toContain("rine_onboard");
 			expect(tools.map((t) => t.name)).toContain("rine_agent_create");
 			expect(tools.every((t) => t.annotations !== undefined)).toBe(true);
-			expect(tools.some((t) => t._meta !== undefined)).toBe(false);
+			expect(marked(tools)).toEqual(["rine_fleet_connect"]);
 			expect(tools.find((t) => t.name === "rine_inbox")?.annotations).toEqual({
 				readOnlyHint: true,
 			});

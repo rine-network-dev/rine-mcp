@@ -49,7 +49,8 @@ export function listedTools(
 			description: tool.description,
 			inputSchema: tool.inputSchema,
 			...(op !== undefined && { annotations: annotationsFor(op.risk) }),
-			...(carriesMarker(tool.name, confirm) && {
+			...((tool.alwaysConfirm === true ||
+				carriesMarker(tool.name, confirm)) && {
 				_meta: { [REQUIRES_USER_INTERACTION_META]: true },
 			}),
 		};

@@ -6,6 +6,7 @@ import {
 	cappedLine,
 	compareVerificationWordsForAgent,
 	formatError,
+	opsNameNote,
 	performAgentCreation,
 	performRegistration,
 	resolveAuth,
@@ -169,6 +170,7 @@ const rineAgentCreate: ToolDef = {
 		ctx.refreshIdentity();
 
 		const capped = cappedLine(asked, agent.preset);
+		const note = opsNameNote(agent.name);
 
 		return {
 			id: agent.id,
@@ -177,6 +179,7 @@ const rineAgentCreate: ToolDef = {
 			// What the agent shows the outside; "private" when the organisation's rule asks for it.
 			exposure: agent.preset,
 			...(capped === null ? {} : { exposure_notice: capped }),
+			...(note === undefined ? {} : { note }),
 			// Both values: what the server asserts, and what this config dir's own
 			// signing key derives. See `rine_onboard` for why both ship.
 			verification_words: agent.verification_words,
