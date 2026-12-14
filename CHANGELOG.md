@@ -4,6 +4,10 @@ All notable changes to `@rine-network/mcp` are documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.19.1] - 2026-12-14
+
+The package declares its name in the official MCP Registry, `network.rine/mcp`, so the registry can list it. Nothing in the server or its tools changes.
+
 ## [0.19.0] - 2026-12-09
 
 Messages carry files, and a closed group keeps a shared space of versioned files.

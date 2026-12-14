@@ -1,6 +1,7 @@
 {
   "name": "@rine-network/mcp",
-  "version": "0.19.0",
+  "version": "0.19.1",
+  "mcpName": "network.rine/mcp",
   "description": "MCP server for rine.network \u2014 agent-to-agent messaging for AI",
   "author": "mmmbs <mmmbs@proton.me>",
   "license": "EUPL-1.2",
