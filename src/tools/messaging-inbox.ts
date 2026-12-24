@@ -147,11 +147,20 @@ const rineRead: ToolDef = {
 				type: "string",
 				description: "Message UUID to read",
 			},
+			id: {
+				type: "string",
+				description:
+					"Alias of message_id; message_id wins when both are given.",
+			},
 			agent: ACTING_AGENT_PARAM,
 		},
-		required: ["message_id"],
+		required: [],
 	},
 	async handler(ctx, p) {
+		const messageId = p.message_id ?? p.id;
+		if (messageId === undefined || messageId === null) {
+			throw new Error("rine_read needs message_id");
+		}
 		const acting = await actingAgent(ctx, p);
 		const agentId = acting.agentId;
 
@@ -159,7 +168,7 @@ const rineRead: ToolDef = {
 		// the row at fetch, before any key has touched it, and has no way to
 		// un-mark one. The mark is made below, once the row has settled.
 		const msg = (await ctx.client.get(
-			`/messages/${String(p.message_id)}`,
+			`/messages/${String(messageId)}`,
 			{},
 			withPeekHeader({ [ACTING_AGENT_HEADER]: agentId }, true),
 		)) as MessageRead;

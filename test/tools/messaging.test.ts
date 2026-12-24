@@ -176,6 +176,7 @@ describe("rine_send — short-handle normalization", () => {
 			"group-uuid",
 			{ text: "hi" },
 			expect.any(Function),
+			{},
 		);
 		expect(mockGetOrCreateSenderKey).not.toHaveBeenCalled();
 

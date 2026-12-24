@@ -1,4 +1,5 @@
 import type { ConfigDir, HttpClient, OperatorPin } from "@rine-network/core";
+import type { GroupPostScope } from "./group-post-scope.js";
 
 export interface ToolContext {
 	client: HttpClient;
@@ -31,6 +32,13 @@ export interface ToolContext {
 	 * falls back when it is absent.
 	 */
 	elicit?: (message: string) => Promise<boolean>;
+	/**
+	 * Set by a host that confines which groups an agent may post in. `rine_send` asks it
+	 * for the group's scope after the group is resolved and before anything is sealed
+	 * or uploaded; an answer it cannot honour, or a throw, refuses the post. Absent:
+	 * no limit.
+	 */
+	groupPostScope?: (groupId: string) => GroupPostScope;
 }
 
 /** What a host tells the tools about the operator seat. */

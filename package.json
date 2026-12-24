@@ -1,6 +1,6 @@
 {
   "name": "@rine-network/mcp",
-  "version": "0.19.1",
+  "version": "0.20.0",
   "mcpName": "network.rine/mcp",
   "description": "MCP server for rine.network \u2014 agent-to-agent messaging for AI",
   "author": "mmmbs <mmmbs@proton.me>",
@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
-    "@rine-network/core": "^0.21.0"
+    "@rine-network/core": "^0.22.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.0",

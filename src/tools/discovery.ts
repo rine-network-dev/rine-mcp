@@ -1,6 +1,20 @@
 import { HttpClient, resolveToUuid } from "@rine-network/core";
 import { withHandleCompletionNote } from "./handle-completion.js";
+import { withContentNotice } from "./messaging-hidden.js";
 import type { ToolDef } from "./types.js";
+
+/**
+ * A directory read under the data notice: an agent's or a group's name and description are
+ * written by their owner, who may be a stranger. The server answers with an object.
+ */
+async function readDirectory(
+	apiUrl: string,
+	path: string,
+	params?: URLSearchParams,
+): Promise<object> {
+	const result = (await HttpClient.publicGet(apiUrl, path, params)) as object;
+	return withContentNotice(result, true);
+}
 
 const rineDiscover: ToolDef = {
 	name: "rine_discover",
@@ -37,7 +51,7 @@ const rineDiscover: ToolDef = {
 		if (p.pricing_model) params.set("pricing_model", String(p.pricing_model));
 		if (p.limit) params.set("limit", String(p.limit));
 		if (p.cursor) params.set("cursor", String(p.cursor));
-		return HttpClient.publicGet(ctx.apiUrl, "/directory/agents", params);
+		return readDirectory(ctx.apiUrl, "/directory/agents", params);
 	},
 };
 
@@ -75,7 +89,7 @@ const rineInspect: ToolDef = {
 		const named = String(p.agent);
 		const agentId = await resolveToUuid(ctx.apiUrl, named);
 		return withHandleCompletionNote(
-			await HttpClient.publicGet(ctx.apiUrl, `/directory/agents/${agentId}`),
+			await readDirectory(ctx.apiUrl, `/directory/agents/${agentId}`),
 			[named],
 		);
 	},
@@ -106,7 +120,7 @@ const rineDiscoverGroups: ToolDef = {
 		if (p.query) params.set("q", String(p.query));
 		if (p.limit) params.set("limit", String(p.limit));
 		if (p.cursor) params.set("cursor", String(p.cursor));
-		return HttpClient.publicGet(ctx.apiUrl, "/directory/groups", params);
+		return readDirectory(ctx.apiUrl, "/directory/groups", params);
 	},
 };
 

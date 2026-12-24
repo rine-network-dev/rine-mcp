@@ -1,4 +1,4 @@
-import { Risk, operationByMcp } from "@rine-network/core";
+import { OpTier, Risk, operationByMcp } from "@rine-network/core";
 import {
 	type ConfirmClass,
 	REQUIRES_USER_INTERACTION_META,
@@ -13,8 +13,19 @@ export interface ToolAnnotations {
 	openWorldHint?: boolean;
 }
 
-/** The hints an operation's risk carries. */
-export function annotationsFor(risk: Risk): ToolAnnotations {
+/**
+ * The hints an operation's risk carries. An operation above the agent tier is also marked
+ * destructive, so hosts that prompt on that hint (Codex `approval_mode`) ask before it runs.
+ */
+export function annotationsFor(risk: Risk, tier: OpTier = OpTier.Agent): ToolAnnotations {
+	const hints = riskHints(risk);
+	// MCP reads destructiveHint only beside readOnlyHint false, so an operation above the agent tier is never left read-only.
+	return tier === OpTier.Agent
+		? hints
+		: { ...hints, readOnlyHint: false, destructiveHint: true };
+}
+
+function riskHints(risk: Risk): ToolAnnotations {
 	switch (risk) {
 		case Risk.Read:
 			return { readOnlyHint: true };
@@ -48,7 +59,7 @@ export function listedTools(
 			name: tool.name,
 			description: tool.description,
 			inputSchema: tool.inputSchema,
-			...(op !== undefined && { annotations: annotationsFor(op.risk) }),
+			...(op !== undefined && { annotations: annotationsFor(op.risk, op.tier) }),
 			...((tool.alwaysConfirm === true ||
 				carriesMarker(tool.name, confirm)) && {
 				_meta: { [REQUIRES_USER_INTERACTION_META]: true },

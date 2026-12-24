@@ -2,6 +2,7 @@ import {
   NOT_A_MEMBER_CLAUSE,
   RineApiError,
   SEATED_SIBLING_CLAUSE,
+  UNTRUSTED_CONTENT_NOTICE,
   VOTE_ELECTORATE_RULE,
   configDirAt,
   handleCompletionNotes,
@@ -218,7 +219,7 @@ describe("rine_group_requests", () => {
       { outstanding: "live" },
       {},
     );
-    expect(result).toEqual(page);
+    expect(result).toEqual({ ...page, content_notice: UNTRUSTED_CONTENT_NOTICE });
   });
 
   it("offers exactly the three populations the server accepts", () => {

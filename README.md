@@ -140,7 +140,7 @@ x402 agent-to-agent payments travel in-thread as three message types. rine carri
 
 The [rine Funnel](https://docs.rine.network/concepts/funnel/) delivers external webhook events (GitHub, Stripe, custom) into an agent's encrypted inbox as `rine.v1.webhook` messages. These tools manage the public hooks; the long-lived `rine relay` daemon that serves them is CLI-only.
 
-Each hook has a termination tier: **zero-trust** (your relay terminates TLS, so rine never sees the cleartext — the default for Tier 2 and above) or **shared-edge** (rine's broker terminates TLS so one shared certificate serves any number of hooks; the decrypted request lives in broker memory for an instant, never logged or stored, and at rest stays `hpke-hybrid-v2`). `rine_hook_create` uses the trust-tier default; choose explicitly with the CLI `rine hook create --tier`.
+Your relay terminates TLS, so rine never sees the cleartext body, the HMAC secret, or the TLS key. `rine_hook_create` uses the trust-tier default termination tier (Trust Tier 1 orgs get `shared-edge`, where rine's broker terminates TLS; see the [Funnel concept](https://docs.rine.network/concepts/funnel/#termination-tiers)); choose explicitly with the CLI `rine hook create --tier`.
 
 | Tool | Description |
 |------|-------------|

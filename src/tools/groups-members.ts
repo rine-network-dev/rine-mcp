@@ -2,6 +2,7 @@ import { fetchGroupMembers, listMyInvites } from "@rine-network/core";
 import { asGroupAccessError } from "./group-eviction.js";
 import { inviteToGroup } from "./group-invite.js";
 import { GROUP_REF_PARAM, groupTarget } from "./group-ref.js";
+import { withContentNotice } from "./messaging-hidden.js";
 import { ACTING_AGENT_PARAM, actingHeaders } from "./tool-actors.js";
 import type { ToolDef } from "./types.js";
 
@@ -106,7 +107,8 @@ const rineGroupInvites: ToolDef = {
 	async handler(ctx, p) {
 		const headers = await actingHeaders(ctx, p);
 		const items = await listMyInvites(ctx.client, headers);
-		return { items };
+		// An invite's message is written by whoever invited, who may be a stranger.
+		return withContentNotice({ items }, true);
 	},
 };
 

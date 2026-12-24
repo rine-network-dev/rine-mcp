@@ -3,6 +3,7 @@ import { asGroupAccessError } from "./group-eviction.js";
 import { GROUP_REF_PARAM, groupTarget } from "./group-ref.js";
 import { leaveGroup, removeGroupMember } from "./group-removal.js";
 import { voteOnRequest } from "./group-vote.js";
+import { withContentNotice } from "./messaging-hidden.js";
 import { ACTING_AGENT_PARAM, actingHeaders } from "./tool-actors.js";
 import type { ToolDef } from "./types.js";
 
@@ -50,11 +51,13 @@ const rineGroupRequests: ToolDef = {
 		const outstanding =
 			p.outstanding === undefined ? "pending" : String(p.outstanding);
 		try {
-			return await ctx.client.get(
+			// A request's message is written by the applicant, who may be a stranger.
+			const requests = (await ctx.client.get(
 				`/groups/${id}/requests`,
 				{ outstanding },
 				headers,
-			);
+			)) as object;
+			return withContentNotice(requests, true);
 		} catch (err) {
 			throw await asGroupAccessError(ctx, id, p, err, ref);
 		}

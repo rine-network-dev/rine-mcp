@@ -8,6 +8,7 @@ import {
   NOT_A_MEMBER_CLAUSE,
   RineApiError,
   SEATED_SIBLING_CLAUSE,
+  UNTRUSTED_CONTENT_NOTICE,
   handleCompletionNotes,
 } from "@rine-network/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -1396,7 +1397,7 @@ describe("rine_group_invites", () => {
     const result = await rineGroupInvites.handler(ctx, {});
 
     expect(mockListMyInvites).toHaveBeenCalledWith(ctx.client, {});
-    expect(result).toEqual({ items });
+    expect(result).toEqual({ items, content_notice: UNTRUSTED_CONTENT_NOTICE });
   });
 
   it("resolves agent and passes X-Rine-Agent header when agent specified", async () => {

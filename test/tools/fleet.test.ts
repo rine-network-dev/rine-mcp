@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
 	ConfigDir,
 	ConfigDirSource,
+	DEFAULT_FLEET_URL,
 	OpTier,
 	deriveOrg,
 	operationByMcp,
@@ -93,6 +94,36 @@ describe("rine_fleet_connect", () => {
 		expect(result.next_steps).toContain("Give sign_in_url to your human");
 		expect(fleetCalls.map((c) => c.url)).toEqual([`${FLEET}/v1/connect/offer`, `${FLEET}/v1/connect/accept`]);
 		expect(fleetCalls[1]?.body).toMatchObject({ org_id: org.orgId, email: "a@example.test", name: "Ada" });
+	});
+
+	it("asks the person, naming the host, before dialling a fleet that is not the rine fleet", async () => {
+		saveRoot(ownerDir, ROOT);
+		const elicit = vi.fn(async () => true);
+
+		await rineFleetConnect.handler({ ...makeCtx(), elicit }, {});
+
+		expect(elicit).toHaveBeenCalledTimes(1);
+		expect(elicit).toHaveBeenCalledWith(expect.stringContaining("fleet.example.test"));
+		expect(fleetCalls).toHaveLength(2);
+	});
+
+	it("sends nothing when the person declines a fleet that is not the rine fleet", async () => {
+		saveRoot(ownerDir, ROOT);
+
+		await expect(
+			rineFleetConnect.handler({ ...makeCtx(), elicit: vi.fn(async () => false) }, {}),
+		).rejects.toThrow("fleet.example.test is not the rine fleet");
+		expect(fleetCalls).toEqual([]);
+	});
+
+	it("does not ask about the rine fleet", async () => {
+		saveRoot(ownerDir, ROOT);
+		vi.stubEnv("RINE_FLEET_URL", DEFAULT_FLEET_URL);
+		const elicit = vi.fn(async () => true);
+
+		await rineFleetConnect.handler({ ...makeCtx(), elicit }, {});
+
+		expect(elicit).not.toHaveBeenCalled();
 	});
 
 	it("refuses, sending nothing, where the owner dir holds no root", async () => {

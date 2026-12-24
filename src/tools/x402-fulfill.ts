@@ -13,28 +13,17 @@
 // trace. Every branch returns a TYPED `status`; the contract is in the `description`.
 
 import {
-	type ExpectedTermsInput,
+	FULFILL_STATUS,
 	type MessageRead,
-	type PaymentPayload,
-	X402Error,
-	X402FacilitatorError,
-	X402_ERROR,
 	X402_MESSAGE_TYPE,
 	agentKeysExist,
-	decryptMessage,
+	fulfillPayment,
 	matchedQuoteToWire,
-	parseX402Payload,
-	refusalReceiptBody,
-	requireVerifiedPlaintext,
 	resolveFacilitatorConfig,
-	resolvePayeeRequirement,
-	sendReceipt,
-	settleToReceipt,
 } from "@rine-network/core";
 import { actingHeaders } from "./tool-actors.js";
 import type { ToolContext, ToolDef } from "./types.js";
 import { FULFILL_INPUT_SCHEMA } from "./x402-fulfill-schema.js";
-import { PAY_STATUS } from "./pay-status.js";
 
 const rineFulfill: ToolDef = {
 	name: "rine_fulfill",
@@ -80,7 +69,7 @@ const rineFulfill: ToolDef = {
 
 		if (message.type !== X402_MESSAGE_TYPE.PAYMENT) {
 			return {
-				status: "not-payment",
+				status: FULFILL_STATUS.NOT_PAYMENT,
 				detail: `Message ${messageId} is type '${message.type}', not ${X402_MESSAGE_TYPE.PAYMENT}.`,
 			};
 		}
@@ -94,7 +83,7 @@ const rineFulfill: ToolDef = {
 		}
 		if (!agentKeysExist(ctx.configDir.path, payeeAgentId)) {
 			return {
-				status: "no-keys",
+				status: FULFILL_STATUS.NO_KEYS,
 				detail: `No local E2EE keys for agent ${payeeAgentId} — cannot decrypt the payment.`,
 			};
 		}
@@ -108,143 +97,65 @@ const rineFulfill: ToolDef = {
 			},
 		);
 
-		const decrypted = await decryptMessage(
-			ctx.configDir.path,
-			payeeAgentId,
-			message.encrypted_payload,
-			ctx.client,
-			payerAgentId,
-			undefined,
-			message.created_at,
-		);
-
-		// A payment is only the payer's word when the payer signed it, and a
-		// structurally malformed one (no `accepted` / no signed authorization)
-		// cannot be acted on either. Both are typed refusals that thread a graceful
-		// payment-failed receipt, never a stack trace. A sender whose key could not
-		// be read is the exception: no receipt, the thread stays open.
-		let pp: PaymentPayload;
-		try {
-			pp = parseX402Payload(
-				message.type,
-				requireVerifiedPlaintext(decrypted, payerAgentId, messageId),
-			) as PaymentPayload;
-		} catch (err) {
-			if (!(err instanceof X402Error)) throw err;
-			if (err.code === X402_ERROR.SENDER_UNVERIFIABLE) {
-				return {
-					status: PAY_STATUS.SENDER_UNVERIFIABLE,
-					code: err.code,
-					detail: err.message,
-				};
-			}
-			const sent = await sendReceipt({
-				client: ctx.client,
-				configDir: ctx.configDir.path,
-				payeeAgentId,
-				payerAgentId,
-				messageId,
-				receiptBody: refusalReceiptBody("", "", err.code),
-				emitMarker: p.emit_marker !== false,
-			});
-			return {
-				status:
-					err.code === X402_ERROR.INAUTHENTIC_SENDER
-						? "payment-refused"
-						: "malformed-payload",
-				code: err.code,
-				detail: err.message,
-				receipt: sent,
-			};
-		}
-
-		// Reconcile the payment against the payee's OWN quote — the ONE
-		// it references, or explicit expected terms, and forward the payee-owned requirement —
-		// never the payer-echoed `pp.accepted` — to the facilitator. A missing/forged
-		// reference or a mismatch ⇒ REFUSE: settle NOTHING (the payer-authored terms are
-		// never forwarded), but still thread a `payment-failed` refusal receipt so the
-		// payer's thread reaches a terminal state — parity with the malformed-payload
-		// branch and both SDK payees. A malicious payer can never coax a settlement.
-		const expected: ExpectedTermsInput = {
-			payTo: p.pay_to as string | undefined,
-			expectAmount: p.expect_amount as string | undefined,
-			expectAsset: p.expect_asset as string | undefined,
-			expectNetwork: p.expect_network as string | undefined,
-		};
-		let resolved: Awaited<ReturnType<typeof resolvePayeeRequirement>>;
-		try {
-			resolved = await resolvePayeeRequirement({
-				payment: pp,
-				expected,
-				client: ctx.client,
-				configDir: ctx.configDir.path,
-				payeeAgentId,
-				conversationId: message.conversation_id,
-			});
-		} catch (err) {
-			if (!(err instanceof X402Error)) throw err;
-			const sent = await sendReceipt({
-				client: ctx.client,
-				configDir: ctx.configDir.path,
-				payeeAgentId,
-				payerAgentId,
-				messageId,
-				receiptBody: refusalReceiptBody(
-					pp.accepted.network,
-					pp.payload.authorization.from,
-					err.code,
-				),
-				emitMarker: p.emit_marker !== false,
-			});
-			return {
-				status: "payment-refused",
-				code: err.code,
-				detail: err.message,
-				receipt: sent,
-			};
-		}
-
-		let outcome: Awaited<ReturnType<typeof settleToReceipt>>;
-		try {
-			outcome = await settleToReceipt(pp, resolved, facilitator);
-		} catch (err) {
-			if (err instanceof X402FacilitatorError) {
-				return {
-					status: "facilitator-error",
-					facilitator_status: err.status ?? null,
-					detail: err.message,
-				};
-			}
-			throw err;
-		}
-
-		const sent = await sendReceipt({
+		const result = await fulfillPayment({
 			client: ctx.client,
 			configDir: ctx.configDir.path,
+			message,
+			messageId,
 			payeeAgentId,
 			payerAgentId,
-			messageId,
-			receiptBody: outcome.receiptBody,
+			expected: {
+				payTo: p.pay_to as string | undefined,
+				expectAmount: p.expect_amount as string | undefined,
+				expectAsset: p.expect_asset as string | undefined,
+				expectNetwork: p.expect_network as string | undefined,
+			},
+			facilitator,
 			emitMarker: p.emit_marker !== false,
 		});
 
-		// The settlement's `network` is the facilitator's verbatim v1 slug —
-		// echoed through, never re-derived or CAIP-2 matched.
-		return {
-			status: outcome.status,
-			receipt: sent,
-			settlement: {
-				success: outcome.receiptBody.success,
-				transaction: outcome.receiptBody.transaction || null,
-				network: outcome.receiptBody.network,
-				payer: outcome.receiptBody.payer,
-			},
-			// The payee-owned quote this payment was bound to (its message-id is
-			// null for an operator `--expect` override). The integration owns the
-			// good<->quote correspondence — it confirms the paid quote is the one it
-			// delivers against.
-			matched_quote: matchedQuoteToWire(outcome.matchedQuote),
-		};
+		switch (result.status) {
+			case FULFILL_STATUS.SENDER_UNVERIFIABLE:
+				return {
+					status: result.status,
+					code: result.error.code,
+					detail: result.error.message,
+				};
+			case FULFILL_STATUS.FACILITATOR_ERROR:
+				return {
+					status: result.status,
+					facilitator_status: result.error.status ?? null,
+					detail: result.error.message,
+				};
+			case FULFILL_STATUS.PAYMENT_REFUSED:
+			case FULFILL_STATUS.MALFORMED_PAYLOAD:
+				return {
+					status: result.status,
+					code: result.error.code,
+					detail: result.error.message,
+					receipt: result.receipt,
+				};
+			default: {
+				const { outcome } = result;
+				// The settlement's `network` is the facilitator's verbatim v1 slug —
+				// echoed through, never re-derived or CAIP-2 matched.
+				return {
+					status: result.status,
+					receipt: result.receipt,
+					settlement: {
+						success: outcome.receiptBody.success,
+						transaction: outcome.receiptBody.transaction || null,
+						network: outcome.receiptBody.network,
+						payer: outcome.receiptBody.payer,
+					},
+					// The payee-owned quote this payment was bound to (its message-id
+					// is null for an operator `--expect` override). The integration
+					// owns the good<->quote correspondence — it confirms the paid
+					// quote is the one it delivers against.
+					matched_quote: matchedQuoteToWire(outcome.matchedQuote),
+				};
+			}
+		}
 	},
 };
 

@@ -53,6 +53,52 @@ describe("annotationsFor", () => {
 	});
 });
 
+describe("annotationsFor tier", () => {
+	it("test_listedTools_adminTier_destructive", () => {
+		expect(annotationsFor(Risk.SelfWrite, OpTier.Admin)).toEqual({
+			readOnlyHint: false,
+			destructiveHint: true,
+		});
+		expect(annotationsFor(Risk.Read, OpTier.Reader)).toEqual({
+			readOnlyHint: false,
+			destructiveHint: true,
+		});
+	});
+
+	it("test_listedTools_agentTier_keepsRiskHintsOnly", () => {
+		expect(annotationsFor(Risk.SelfWrite, OpTier.Agent)).toEqual({ readOnlyHint: false });
+	});
+});
+
+describe("ListTools tier hints", () => {
+	it.each([
+		"rine_agent_create",
+		"rine_verify_identity",
+		"rine_fleet_connect",
+	])("test_listedTools_when_%s_is_listed_then_it_is_marked_destructive", (name) => {
+		const tool = listedTools(tools, new Set()).find((t) => t.name === name);
+
+		expect(operationByMcp(name)?.tier).toBe(OpTier.Admin);
+		expect(tool?.annotations?.destructiveHint).toBe(true);
+		expect(tool?.annotations?.readOnlyHint).toBe(false);
+	});
+
+	it("test_listedTools_when_listed_then_agent_tier_tools_are_destructive_only_if_irreversible", () => {
+		const agentTier = listedTools(tools, new Set()).filter(
+			(tool) => operationByMcp(tool.name)?.tier === OpTier.Agent,
+		);
+
+		expect(agentTier.length).toBeGreaterThan(0);
+		for (const tool of agentTier) {
+			const isIrreversible = operationByMcp(tool.name)?.risk === Risk.Irreversible;
+			expect({ name: tool.name, destructive: tool.annotations?.destructiveHint === true }).toEqual({
+				name: tool.name,
+				destructive: isIrreversible,
+			});
+		}
+	});
+});
+
 describe("ListTools by default", () => {
 	it("test_listedTools_when_nothing_is_set_then_only_the_sign_in_link_tool_carries_the_marker", () => {
 		const confirm = confirmClassesFor({}, NOT_REQUIRED);

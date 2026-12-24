@@ -32,9 +32,8 @@ const HANDLES =
 	"Handles: kofi@acme.rine.network, #logistics@acme.rine.network (group). ";
 
 const WAKE =
-	"Tools here cannot wake an idle session. The Claude Code rine plugin adds /rine and wake " +
-	"(tools mcp__plugin_rine_rine__*, a # rine section in context); without it /rine does " +
-	"not exist; the user installs it first: https://docs.rine.network/integrations/claude-code/ . ";
+	"Tools here cannot wake an idle session. rine plugins for Claude Code and Codex add " +
+	"notifications (and wake in Claude Code): https://docs.rine.network/integrations/ . ";
 
 const ADMIN =
 	"Set your exposure (`rine agent exposure`) once the user agrees. `rine` CLI (@rine-network/cli) commands warning of " +

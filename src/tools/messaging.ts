@@ -11,6 +11,7 @@ import {
 	sealAndPostMlsGroupMessage,
 	sealForAgent,
 } from "@rine-network/core";
+import { groupPostSealOptions } from "./group-post-scope.js";
 import { groupRowOf } from "./group-row.js";
 import { ATTACHMENTS_PARAM, prepareAttachments } from "./messaging-attach.js";
 import { sentResult } from "./messaging-hidden.js";
@@ -94,9 +95,8 @@ const rineSend: ToolDef = {
 			{ extraHeaders, agents: acting.agents },
 		);
 
-		// One header object for the post, built once for both branches: the
-		// acting agent is the same either way, and the idempotency key is the
-		// caller's regardless of which namespace answered.
+		// One header object for both branches: the acting agent and the caller's
+		// idempotency key are the same whichever namespace answered.
 		const headers: Record<string, string> = { ...extraHeaders };
 		if (p.idempotency_key) {
 			headers["Idempotency-Key"] = String(p.idempotency_key);
@@ -111,9 +111,8 @@ const rineSend: ToolDef = {
 		if (target.kind === "group") {
 			// The row the ladder already read: the server's account of the group's
 			// encryption is the only one a client gets, and both the guard and the
-			// branch below read it. A non-null mls_group_id is an opaque
-			// "MLS-active" latch — never use its value as a state key; the rine
-			// group UUID (group.id) is the only one.
+			// branch below read it. A non-null mls_group_id is an opaque "MLS-active"
+			// latch, never a state key; the rine group UUID (group.id) is.
 			const group = groupRowOf(target);
 			// Everything downstream addresses the group the SERVER holds, never
 			// the spelling the caller composed — the resolver's fallback exists
@@ -128,6 +127,7 @@ const rineSend: ToolDef = {
 			// sender-key branch has already leaked the key. No fallback, no retry.
 			assertNoMlsDowngrade(ctx.configDir.path, agentId, group.id, mlsOnly);
 			assertGroupPostable(group);
+			const sealOptions = groupPostSealOptions(ctx, group.id, mlsOnly);
 
 			const attached = await attach();
 			const post = (fields: object) =>
@@ -151,6 +151,7 @@ const rineSend: ToolDef = {
 					group.id,
 					attached.payload,
 					post,
+					sealOptions,
 				);
 			} else {
 				const { state, groupId } = await getOrCreateSenderKey(
@@ -170,9 +171,8 @@ const rineSend: ToolDef = {
 				posted = await post(result);
 			}
 
-			// Notices ride on one result: the actor's `warning`, the group-ID
-			// recipient note (the ladder's answer says so, so its record is passed
-			// on, not re-classified) and the unreadable-organisations sentence.
+			// Notices ride on one result: the actor's `warning`, the group-ID recipient
+			// note (from the ladder's own record) and the unreadable-organisations sentence.
 			const noted = withGroupRecipientNote(sentResult(posted), target);
 			return withActorNote(withUnreadableNote(noted), acting);
 		}

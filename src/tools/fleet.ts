@@ -1,4 +1,4 @@
-import { connectToFleet, requireOrgRoot, resolveFleetUrl } from "@rine-network/core";
+import { connectToFleet, isDefaultFleet, requireOrgRoot, resolveFleetUrl } from "@rine-network/core";
 import type { ToolDef } from "./types.js";
 
 const HOUR_S = 3600;
@@ -26,9 +26,21 @@ const rineFleetConnect: ToolDef = {
 	},
 	alwaysConfirm: true,
 	handler: async (ctx, params) => {
+		const fleetUrl = resolveFleetUrl();
+		if (!isDefaultFleet(fleetUrl) && ctx.elicit !== undefined) {
+			const host = new URL(fleetUrl).host;
+			const yes = await ctx.elicit(
+				`Connect to the fleet at ${host}? It is not the rine fleet, and it will receive a key to your org's branch.`,
+			);
+			if (!yes) {
+				throw new Error(
+					`Not connected: ${host} is not the rine fleet, and the person did not confirm it. Nothing was sealed or sent.`,
+				);
+			}
+		}
 		const connection = await connectToFleet(ctx.client, {
 			org: requireOrgRoot(ctx.ownerDir),
-			fleetUrl: resolveFleetUrl(),
+			fleetUrl,
 			branch: params.branch as string | undefined,
 			email: params.email as string | undefined,
 			name: params.name as string | undefined,
