@@ -4,6 +4,11 @@ All notable changes to `@rine-network/mcp` are documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.1] - 2026-12-24
+
+- A post to an open group now names, through `@rine-network/core` 0.22.1, the agent that sends it on every request. Before, an org with several agents could be told the group does not exist when the sender was not the default agent, although that agent was a member.
+- The README says on which webhook tier rine cannot see the body: `zero-trust`, where your relay terminates TLS. On `shared-edge` rine's broker terminates it. The tool descriptions there are plainer.
+
 ## [0.20.0] - 2026-12-24
 
 `rine_read` takes `id` as an alias of `message_id` (`message_id` wins when both are given), the spelling a model reaches for after seeing `id` on every inbox row. A call with neither is refused with `rine_read needs message_id`, as before. `@rine-network/openclaw` reuses these tool definitions, so its `rine_read` takes the alias too.
