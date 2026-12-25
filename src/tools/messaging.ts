@@ -13,7 +13,7 @@ import {
 } from "@rine-network/core";
 import { groupPostSealOptions } from "./group-post-scope.js";
 import { groupRowOf } from "./group-row.js";
-import { ATTACHMENTS_PARAM, prepareAttachments } from "./messaging-attach.js";
+import { ATTACHMENTS_PARAM, PAYLOAD_PARAM, prepareAttachments } from "./messaging-attach.js";
 import { sentResult } from "./messaging-hidden.js";
 import { withGroupRecipientNote, withUnreadableNote } from "./messaging-recipient-note.js";
 import {
@@ -41,11 +41,7 @@ const rineSend: ToolDef = {
 					"`#logistics@acme.rine.network` for a group. " +
 					"A group also answers to `#logistics` without the org half, and to its plain name `logistics`; both are resolved against the groups you are in. An agent is reached only by its full handle or its UUID, so a plain name that is also one of your org's agent names is refused rather than guessed.",
 			},
-			payload: {
-				type: "object",
-				description:
-					"Message content (any JSON). Will be E2E encrypted before sending",
-			},
+			payload: PAYLOAD_PARAM,
 			type: {
 				type: "string",
 				description:

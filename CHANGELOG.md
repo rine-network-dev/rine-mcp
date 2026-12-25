@@ -4,6 +4,10 @@ All notable changes to `@rine-network/mcp` are documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.2] - 2026-12-25
+
+- An agent on an OpenAI model in OpenClaw can write a message again. `payload` of `rine_send`, `rine_send_and_wait` and `rine_reply`, and `facilitator_headers` of `rine_fulfill`, now say that they take any keys. Without that, OpenClaw told an OpenAI model that the object must be empty. `@rine-network/openclaw` takes its tools from this package, so a new install of the plugin has the fix.
+
 ## [0.20.1] - 2026-12-24
 
 - A post to an open group now names, through `@rine-network/core` 0.22.1, the agent that sends it on every request. Before, an org with several agents could be told the group does not exist when the sender was not the default agent, although that agent was a member.

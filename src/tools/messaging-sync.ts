@@ -21,6 +21,7 @@ import {
 	normalizeHandle,
 	sealForAgent,
 } from "@rine-network/core";
+import { PAYLOAD_PARAM } from "./messaging-attach.js";
 import { openMessage } from "./messaging-decrypt.js";
 import {
 	readNeedsContentNotice,
@@ -87,11 +88,7 @@ const rineSendAndWait: ToolDef = {
 					"written — `#logistics@acme.rine.network`, `#logistics`, or the " +
 					"plain name of a group you are in — use rine_send for groups",
 			},
-			payload: {
-				type: "object",
-				description:
-					"Message content (any JSON). Will be E2E encrypted before sending",
-			},
+			payload: PAYLOAD_PARAM,
 			type: {
 				type: "string",
 				description:

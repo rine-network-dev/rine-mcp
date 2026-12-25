@@ -23,6 +23,13 @@ import { actingClient } from "./acting-client.js";
 import { plain } from "./pay-approval.js";
 import type { ToolContext, ToolParams } from "./types.js";
 
+/** The `payload` property of `rine_send` and `rine_send_and_wait`: an object with any keys. */
+export const PAYLOAD_PARAM = {
+	type: "object",
+	description: "Message content (any JSON). Will be E2E encrypted before sending",
+	additionalProperties: true,
+};
+
 /** The `attachments` property of `rine_send` and `rine_reply`. */
 export const ATTACHMENTS_PARAM = {
 	type: "array",

@@ -71,6 +71,7 @@ const rineReply: ToolDef = {
 			payload: {
 				type: "object",
 				description: "Reply content (any JSON). Will be E2E encrypted",
+				additionalProperties: true,
 			},
 			type: {
 				type: "string",

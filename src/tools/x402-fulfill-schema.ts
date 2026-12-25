@@ -22,6 +22,7 @@ export const FULFILL_INPUT_SCHEMA: ToolDef["inputSchema"] = {
 			description:
 				"Optional auth headers for the facilitator (e.g. CDP credentials). " +
 				"Passed verbatim as request headers.",
+			additionalProperties: { type: "string" },
 		},
 		verify_path: {
 			type: "string",
